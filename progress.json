@@ -23,7 +23,13 @@
         "Bot'o techniniai logai iš visų serverių eina į vieną LOGS_CHANNEL_ID",
         "Lyderių lentelė rodo ID vietoj vardo nariams, kurių botas neseniai nematė",
         "„Netrukus“ panelės puslapiai: Filtrai, Juodasis sąrašas, Anti-raid, Logai, Valiuta, Parduotuvė, Apklausos, Balso kanalai, Komandos, Embed, Extras",
-        "Ištrynus panelę panelėje, Discord žinutė su mygtukais lieka (mygtukai atsako „nebėra panelėje“); galbūt trinti ir žinutę"
+        "Ištrynus panelę panelėje, Discord žinutė su mygtukais lieka (mygtukai atsako „nebėra panelėje“); galbūt trinti ir žinutę",
+        "Užpildyti /opt/solidus/.env VPS ir paleisti botą",
+        "Svetainės BOT_API_URL nukreipti į VPS botą (dabar /api grąžina 502)",
+        "Panelės prisijungimo sesijos neturi dingti perkrovus botą",
+        "Automatinės boto DB atsarginės kopijos VPS",
+        "Kanalų ir rolių pasirinkimas sąraše panelėje vietoj ID kopijavimo",
+        "Katalogas: botas pats sukuria pakvietimo nuorodą; galimybė pranešti apie serverį"
       ]
     },
     {
@@ -31,18 +37,21 @@
       "items": [
         "Patikrinti viršutinį meniu su 6 nuorodomis telefone",
         "WhatsApp nuoroda (CONTACTS.whatsapp faile src/nav.ts), jei reikia",
-        "Išvalyti nenaudojamas senas mygtukų klases HomePage.css"
+        "Išvalyti nenaudojamas senas mygtukų klases HomePage.css",
+        "Sujungti šaką multi-server-site-update į main ir iš naujo įdiegti svetainę (gyva versija iš 2026-10-04)"
       ]
-    },
-    {
-      "group": "Kita",
-      "items": ["Sukomitinti darbą į git (dabar niekas nesukomitinta)"]
     }
   ],
   "done": [
     {
       "date": "2026-12-13",
       "items": [
+        "Botas veikia visuose serveriuose: nustatymai kiekvienam serveriui DB, GUILD_ID nebeprivalomas",
+        "Senų .env nustatymų ir duomenų (XP, rolės, būsena) vienkartinė migracija į GUILD_ID serverį",
+        "Panelėje tikras puslapis „Serverio nustatymai“ (patvirtinimas, logai, moderavimas, balso centras, YouTube, lygio ir giveaway kanalai)",
+        "Puslapis „Atrask serverius“ (/serveriai) su /api/catalog; serveris įtraukiamas panelėje",
+        "Visi pakeitimai įkelti į GitHub šaką multi-server-site-update",
+        "Botas įkeltas į VPS (/opt/solidus), laukia .env užpildymo",
         "Rolių mygtukai: botas siunčia žinutę su mygtuku kiekvienai rolei (iki 25); paspaudus rolė uždedama arba nuimama, atsakymas tik nariui; rolės aukščiau boto rolės ar integracijos atmetamos",
         "Panelės puslapis „Rolės“ (/panel/roles): panelių kūrimas, redagavimas, „Siųsti į kanalą“ (atnaujina jau išsiųstą žinutę), šalinimas; „Rolės“ perkelta iš „Netrukus“ į „Bendruomenė“",
         "Panel API /api/role-panels (sąrašas, kūrimas, redagavimas, šalinimas, siuntimas) su įvesties tikrinimu",
