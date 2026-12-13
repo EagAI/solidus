@@ -38,7 +38,9 @@ function mapTicket(row) {
   return {
     id: Number(row.id),
     guildId,
+    openerId: String(row.opener_id ?? ''),
     openerName: String(row.opener_name ?? ''),
+    claimedByName: String(row.claimed_by_name ?? ''),
     category: String(row.category ?? ''),
     status: String(row.status ?? 'open'),
     openedAt: Number(row.opened_at),

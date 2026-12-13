@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { loadPanelModules, savePanelModules, type PanelModules } from "../data/modules";
-import { PanelCard, PanelPageHeader, PanelToast, PanelToggle } from "../components/ui";
+import { PanelCard, PanelPageHeader, PanelSelect, PanelToast, PanelToggle } from "../components/ui";
+import { panelFetch, useGuildInfo } from "../data/api";
 import TicketsHistory from "./TicketsHistory";
+import "./TicketsHistory.css";
 
 type TicketSection = "nustatymai" | "istorija";
 
 const COPY: Record<TicketSection, { title: string; lead: string }> = {
   nustatymai: {
     title: "Tiketų nustatymai",
-    lead: "Įjungimas, kategorijos, skydelio tekstas ir staff rolės.",
+    lead: "Kategorijos, pagalbos rolės, kanalas ir tiketų panelės tekstas.",
   },
   istorija: {
-    title: "Tiketų istorija",
-    lead: "Atidaryti ir uždaryti tiketai su vieša Discord nuoroda.",
+    title: "Tiketai",
+    lead: "Atviri ir uždaryti tiketai su visu pokalbiu. Atvirus gali perimti arba uždaryti iš čia.",
   },
 };
 
@@ -20,6 +22,8 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
   const [modules, setModules] = useState<PanelModules | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [subName, setSubName] = useState("");
+  const [sending, setSending] = useState(false);
+  const { info, error: guildError } = useGuildInfo();
 
   useEffect(() => {
     loadPanelModules().then(setModules);
@@ -34,12 +38,53 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
     );
   }
 
+  function showToast(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2600);
+  }
+
   async function save(next = modules) {
     if (!next) return;
     setModules(next);
     await savePanelModules(next);
-    setToast("Tiketų nustatymai išsaugoti");
-    window.setTimeout(() => setToast(null), 2200);
+    showToast("Tiketų nustatymai išsaugoti");
+  }
+
+  /** Save first so the posted message uses the text and categories shown here. */
+  async function sendPanel() {
+    if (!modules || !tickets.panelChannelId) return;
+    setSending(true);
+    try {
+      await savePanelModules(modules);
+      await panelFetch("/api/tickets/panel", {
+        method: "POST",
+        body: JSON.stringify({ channelId: tickets.panelChannelId }),
+      });
+      showToast("Tiketų panelė išsiųsta");
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const none = { value: "", label: "— nepasirinkta —" };
+  const categoryOptions = [
+    none,
+    ...(info?.channels ?? [])
+      .filter((c) => c.type === "category")
+      .map((c) => ({ value: c.id, label: c.name })),
+  ];
+  const channelOptions = [
+    none,
+    ...(info?.channels ?? [])
+      .filter((c) => c.type === "text")
+      .map((c) => ({ value: c.id, label: `#${c.name}` })),
+  ];
+  const staffIds = tickets.staffRoleIds.split(",").map((id) => id.trim()).filter(Boolean);
+  function toggleStaff(id: string) {
+    const next = staffIds.includes(id) ? staffIds.filter((r) => r !== id) : [...staffIds, id];
+    patch({ staffRoleIds: next.join(",") });
   }
 
   function addSubcategory() {
@@ -85,7 +130,7 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
               </div>
               <PanelToggle
                 on={tickets.enabled}
-                onToggle={() => patch({ enabled: !tickets.enabled })}
+                onToggle={() => save({ ...modules, tickets: { ...tickets, enabled: !tickets.enabled } })}
                 label="Tiketai"
               />
             </div>
@@ -117,31 +162,63 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
           </PanelCard>
 
           <PanelCard title="Kanalai ir rolės">
+            {guildError ? <p className="ticket-settings__hint">{guildError}</p> : null}
             <div className="panel-form">
               <div className="panel-field">
-                <label htmlFor="ticket-cat">Discord kategorijos ID</label>
-                <input
-                  id="ticket-cat"
-                  className="panel-input"
+                <label>Discord kategorija naujiems tiketams</label>
+                <PanelSelect
+                  options={categoryOptions}
                   value={tickets.categoryId}
-                  placeholder="Kur kuriami ticket kanalai"
                   disabled={!tickets.enabled}
-                  onChange={(e) => patch({ categoryId: e.target.value.trim() })}
+                  onChange={(categoryId) => patch({ categoryId })}
                 />
               </div>
               <div className="panel-field">
-                <label htmlFor="ticket-staff">Staff rolių ID</label>
-                <input
-                  id="ticket-staff"
-                  className="panel-input"
-                  value={tickets.staffRoleIds}
-                  placeholder="Keli ID per kablelį"
-                  disabled={!tickets.enabled}
-                  onChange={(e) => patch({ staffRoleIds: e.target.value })}
-                />
+                <label>Pagalbos rolės (mato ir atsako į tiketus)</label>
+                <div className="ticket-settings__roles">
+                  {(info?.roles ?? []).map((role) => (
+                    <button
+                      key={role.id}
+                      type="button"
+                      className={staffIds.includes(role.id) ? "is-on" : ""}
+                      aria-pressed={staffIds.includes(role.id)}
+                      disabled={!tickets.enabled}
+                      onClick={() => toggleStaff(role.id)}
+                    >
+                      {role.name}
+                    </button>
+                  ))}
+                </div>
+                {!staffIds.length ? (
+                  <p className="ticket-settings__hint">
+                    Nepasirinkus, tiketus mato moderatorių rolės iš serverio nustatymų.
+                  </p>
+                ) : null}
               </div>
               <button type="button" className="panel-btn panel-btn--primary" onClick={() => save()}>
                 Išsaugoti
+              </button>
+            </div>
+          </PanelCard>
+
+          <PanelCard title="Tiketų panelė Discord'e">
+            <p className="ticket-settings__hint">
+              Botas išsiųs žinutę su antrašte, aprašymu ir mygtuku kiekvienai kategorijai.
+            </p>
+            <div className="panel-toolbar">
+              <PanelSelect
+                options={channelOptions}
+                value={tickets.panelChannelId}
+                disabled={!tickets.enabled}
+                onChange={(panelChannelId) => patch({ panelChannelId })}
+              />
+              <button
+                type="button"
+                className="panel-btn panel-btn--primary"
+                disabled={!tickets.enabled || !tickets.panelChannelId || sending}
+                onClick={sendPanel}
+              >
+                {sending ? "Siunčiama…" : "Siųsti tiketų panelę"}
               </button>
             </div>
           </PanelCard>

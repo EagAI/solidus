@@ -2,7 +2,7 @@ import {
   ChannelType,
   MessageFlags,
 } from 'discord.js';
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 import { VC_LOCK, VC_UNLOCK } from '../constants.js';
 import { getHubChannelId } from '../services/voiceHub.js';
 import { buildVoicePanel } from '../services/voicePanel.js';
@@ -10,7 +10,7 @@ import {
   addVoiceChannel,
   findVoiceChannelByOwner,
   getVoiceChannelRecord,
-  loadState,
+  listVoiceChannels,
   removeVoiceChannel,
   setVoiceHubChannelId,
 } from '../utils/state.js';
@@ -41,9 +41,8 @@ function tempChannelName(member) {
  * @param {string} keepChannelId
  */
 async function cleanupStaleOwnerChannels(guild, ownerId, keepChannelId) {
-  const channels = loadState().voiceChannels ?? {};
-  for (const [channelId, meta] of Object.entries(channels)) {
-    if (meta.ownerId !== ownerId || channelId === keepChannelId) continue;
+  for (const { channelId, ownerId: channelOwner } of listVoiceChannels(guild.id)) {
+    if (channelOwner !== ownerId || channelId === keepChannelId) continue;
 
     const ch =
       guild.channels.cache.get(channelId) ||
@@ -79,7 +78,7 @@ async function moveMemberToChannel(member, channel) {
  * @param {import('discord.js').GuildMember} member
  */
 async function createTempVoiceChannel(guild, member) {
-  const categoryId = config.voiceCategoryId || null;
+  const categoryId = loadModules(guild.id).voice.categoryId || null;
   const permissionOverwrites = [...(await getCategoryPermissionOverwrites(guild, categoryId) ?? [])];
 
   const ownerIdx = permissionOverwrites.findIndex((ow) => ow.id === member.id);
@@ -122,7 +121,7 @@ async function postVoicePanel(channel) {
  * @param {import('discord.js').Guild} guild
  */
 async function handleHubJoin(member, guild) {
-  const existingId = findVoiceChannelByOwner(member.id);
+  const existingId = findVoiceChannelByOwner(guild.id, member.id);
 
   if (existingId) {
     const existingCh =
@@ -136,7 +135,7 @@ async function handleHubJoin(member, guild) {
   }
 
   const channel = await createTempVoiceChannel(guild, member);
-  addVoiceChannel(channel.id, member.id);
+  addVoiceChannel(guild.id, channel.id, member.id);
   await moveMemberToChannel(member, channel);
   await cleanupStaleOwnerChannels(guild, member.id, channel.id);
   await applySessionDefaultPermissions(channel, member.id);
@@ -148,10 +147,9 @@ async function handleHubJoin(member, guild) {
  */
 export function registerVoice(client) {
   client.on('voiceStateUpdate', async (oldState, newState) => {
-    if (!config.voiceEnabled) return;
-    if (newState.guild.id !== config.guildId) return;
+    if (!loadModules(newState.guild.id).voice.enabled) return;
 
-    const hubChannelId = getHubChannelId();
+    const hubChannelId = getHubChannelId(newState.guild.id);
     if (!hubChannelId) return;
 
     if (
@@ -194,10 +192,10 @@ export function registerVoice(client) {
   });
 
   client.on('channelDelete', (channel) => {
-    if (!('guild' in channel) || !channel.guild || channel.guild.id !== config.guildId) return;
+    if (!('guild' in channel) || !channel.guild) return;
     removeVoiceChannel(channel.id);
-    if (getHubChannelId() === channel.id) {
-      setVoiceHubChannelId(null);
+    if (getHubChannelId(channel.guild.id) === channel.id) {
+      setVoiceHubChannelId(channel.guild.id, null);
     }
   });
 }

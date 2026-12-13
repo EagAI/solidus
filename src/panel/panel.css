@@ -7,9 +7,9 @@
 }
 
 .panel-page__head h1 {
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: clamp(26px, 3vw, 34px);
-  font-weight: 400;
   margin-bottom: 6px;
   color: var(--panel-text);
 }
@@ -30,7 +30,8 @@
 }
 
 .panel-card__title {
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: 15px;
   letter-spacing: 0.4px;
   margin-bottom: 14px;
@@ -168,7 +169,7 @@
   min-height: 40px;
   padding: 0 16px;
   border-radius: 12px;
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   color: #fff;
   border: 1px solid transparent;
@@ -219,7 +220,7 @@
 }
 
 .panel-table th {
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
   font-size: 12px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -348,6 +349,12 @@
   border: 1px solid var(--panel-badge-border);
 }
 
+.panel-badge.is-on {
+  background: var(--panel-success-bg);
+  color: var(--panel-success-text);
+  border-color: var(--panel-success-border);
+}
+
 .panel-form {
   display: grid;
   gap: 12px;
@@ -363,5 +370,5 @@
   letter-spacing: 0.4px;
   text-transform: uppercase;
   color: var(--panel-muted-2);
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
 }

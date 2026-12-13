@@ -2,28 +2,34 @@ export type PanelModules = {
   entrance: { enabled: boolean; style: "banner" | "card"; channelId: string };
   goodbye: { enabled: boolean; channelId: string; message: string };
   autorole: { enabled: boolean; roleId: string };
-  levels: { enabled: boolean; backgroundUrl: string };
+  levels: { enabled: boolean; backgroundUrl: string; channelId: string };
   leaderboard: { enabled: boolean; accent: string };
   parukom: { enabled: boolean; xp: number; roleId: string };
   slap: { enabled: boolean; gifUrl: string; timeoutMin: number; xpPenalty: number };
   tickets: {
     enabled: boolean;
     categoryId: string;
+    panelChannelId: string;
     staffRoleIds: string;
     title: string;
     description: string;
     subcategories: { id: string; name: string }[];
-    history: {
-      id: string;
-      number: string;
-      opener: string;
-      subcategory: string;
-      status: "open" | "closed";
-      url: string;
-      openedAt: string;
-      closedAt: string;
-    }[];
   };
+  verify: { enabled: boolean; channelId: string; roleId: string };
+  roleMemory: { enabled: boolean };
+  messageLogs: { enabled: boolean; channelId: string };
+  moderation: {
+    modRoleIds: string;
+    adminChannelId: string;
+    antiInvite: boolean;
+    antiScam: boolean;
+    scamChannelIds: string;
+    mediaChannelIds: string;
+  };
+  voice: { enabled: boolean; categoryId: string };
+  youtube: { enabled: boolean; channel: string; announceChannelId: string };
+  giveaway: { channelId: string };
+  catalog: { enabled: boolean; description: string; category: string; inviteUrl: string };
   extras: { hitcar: boolean; jail: boolean; economy: boolean };
 };
 
@@ -31,7 +37,7 @@ export const DEFAULT_MODULES: PanelModules = {
   entrance: { enabled: true, style: "banner", channelId: "" },
   goodbye: { enabled: false, channelId: "", message: "Viso gero, {user}." },
   autorole: { enabled: true, roleId: "" },
-  levels: { enabled: true, backgroundUrl: "" },
+  levels: { enabled: true, backgroundUrl: "", channelId: "" },
   leaderboard: { enabled: true, accent: "#f26522" },
   parukom: { enabled: true, xp: 35, roleId: "" },
   slap: {
@@ -43,6 +49,7 @@ export const DEFAULT_MODULES: PanelModules = {
   tickets: {
     enabled: true,
     categoryId: "",
+    panelChannelId: "",
     staffRoleIds: "",
     title: "Pagalba",
     description:
@@ -52,29 +59,22 @@ export const DEFAULT_MODULES: PanelModules = {
       { id: "report", name: "Pranešimas" },
       { id: "question", name: "Klausimas" },
     ],
-    history: [
-      {
-        id: "t1",
-        number: "0007",
-        opener: "mira#1200",
-        subcategory: "Pagalba",
-        status: "open",
-        url: "https://discord.com/channels/123/456",
-        openedAt: "2026-09-25 14:10",
-        closedAt: "",
-      },
-      {
-        id: "t2",
-        number: "0006",
-        opener: "kai#88",
-        subcategory: "Pranešimas",
-        status: "closed",
-        url: "https://discord.com/channels/123/789",
-        openedAt: "2026-09-24 19:02",
-        closedAt: "2026-09-24 21:40",
-      },
-    ],
   },
+  verify: { enabled: false, channelId: "", roleId: "" },
+  roleMemory: { enabled: false },
+  messageLogs: { enabled: false, channelId: "" },
+  moderation: {
+    modRoleIds: "",
+    adminChannelId: "",
+    antiInvite: false,
+    antiScam: false,
+    scamChannelIds: "",
+    mediaChannelIds: "",
+  },
+  voice: { enabled: false, categoryId: "" },
+  youtube: { enabled: false, channel: "", announceChannelId: "" },
+  giveaway: { channelId: "" },
+  catalog: { enabled: false, description: "", category: "", inviteUrl: "" },
   extras: { hitcar: false, jail: false, economy: false },
 };
 

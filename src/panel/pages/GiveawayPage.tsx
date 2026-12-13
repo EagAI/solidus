@@ -1,114 +1,71 @@
-import { useState } from "react";
-import { INITIAL_GIVEAWAYS } from "../data/mock";
-import { PanelCard, PanelPageHeader, PanelToast } from "../components/ui";
+import { useEffect, useState } from "react";
+import { PanelCard, PanelPageHeader } from "../components/ui";
+import { panelFetch } from "../data/api";
 
 type Giveaway = {
   id: string;
-  prize: string;
-  ends: string;
+  title: string;
+  channelName: string;
+  winnerCount: number;
+  endsAt: number;
+  ended: boolean;
   entries: number;
-  active: boolean;
 };
 
 export default function GiveawayPage() {
-  const [items, setItems] = useState<Giveaway[]>(
-    INITIAL_GIVEAWAYS.map((g) => ({ ...g })),
-  );
-  const [prize, setPrize] = useState("");
-  const [ends, setEnds] = useState("2026-08-15");
-  const [toast, setToast] = useState<string | null>(null);
+  const [items, setItems] = useState<Giveaway[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  function showToast(msg: string) {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2200);
-  }
-
-  function create() {
-    if (!prize.trim()) return;
-    setItems((prev) => [
-      {
-        id: `g-${Date.now()}`,
-        prize: prize.trim(),
-        ends,
-        entries: 0,
-        active: true,
-      },
-      ...prev,
-    ]);
-    setPrize("");
-    showToast("Giveaway sukurtas");
-  }
-
-  function endGiveaway(id: string) {
-    setItems((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, active: false } : g)),
+  useEffect(() => {
+    panelFetch<{ giveaways: Giveaway[] }>("/api/giveaways").then(
+      (data) => setItems(data.giveaways),
+      (e: Error) => setError(e.message),
     );
-    showToast("Giveaway baigtas");
-  }
+  }, []);
 
   return (
     <div className="panel-page">
       <PanelPageHeader
         title="Giveaway"
-        lead="Kurkite ir valdykite prizų traukimus."
+        lead="Naują giveaway sukurk Discord'e komanda /giveaway. Čia matosi visi šio serverio giveaway."
       />
 
-      <PanelCard title="Naujas giveaway">
-        <div className="panel-form">
-          <div className="panel-field">
-            <label htmlFor="prize">Prizas</label>
-            <input
-              id="prize"
-              className="panel-input"
-              value={prize}
-              onChange={(e) => setPrize(e.target.value)}
-              placeholder="Pvz. Discord Nitro"
-            />
+      <PanelCard>
+        {error ? <p className="panel-empty">{error}</p> : null}
+        {items && !items.length ? <p className="panel-empty">Giveaway dar nebuvo.</p> : null}
+        {items?.length ? (
+          <div className="panel-table-wrap">
+            <table className="panel-table">
+              <thead>
+                <tr>
+                  <th>Prizas</th>
+                  <th>Kanalas</th>
+                  <th>Dalyviai</th>
+                  <th>Laimėtojai</th>
+                  <th>Pabaiga</th>
+                  <th>Būsena</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((g) => (
+                  <tr key={g.id}>
+                    <td>{g.title}</td>
+                    <td>#{g.channelName}</td>
+                    <td>{g.entries}</td>
+                    <td>{g.winnerCount}</td>
+                    <td>{new Date(g.endsAt).toLocaleString("lt-LT", { dateStyle: "short", timeStyle: "short" })}</td>
+                    <td>
+                      <span className={`panel-badge${g.ended ? "" : " is-on"}`}>
+                        {g.ended ? "Baigtas" : "Vyksta"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="panel-field">
-            <label htmlFor="ends">Pabaiga</label>
-            <input
-              id="ends"
-              className="panel-input"
-              type="date"
-              value={ends}
-              onChange={(e) => setEnds(e.target.value)}
-            />
-          </div>
-          <button type="button" className="panel-btn panel-btn--primary" onClick={create}>
-            Sukurti
-          </button>
-        </div>
+        ) : null}
       </PanelCard>
-
-      <PanelCard title="Aktyvūs / archyvas">
-        <div className="panel-list">
-          {items.map((g) => (
-            <div key={g.id} className="panel-list-item">
-              <div>
-                <strong>{g.prize}</strong>
-                <span>
-                  {g.entries} dalyvių · iki {g.ends} ·{" "}
-                  {g.active ? "Aktyvus" : "Baigtas"}
-                </span>
-              </div>
-              {g.active ? (
-                <button
-                  type="button"
-                  className="panel-btn panel-btn--ghost"
-                  onClick={() => endGiveaway(g.id)}
-                >
-                  Baigti
-                </button>
-              ) : (
-                <span className="panel-badge">Archyvas</span>
-              )}
-            </div>
-          ))}
-        </div>
-      </PanelCard>
-
-      <PanelToast message={toast} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { persistDatabase, queryAll, queryOne, runSqlNoSave, withTransaction } from '../db/database.js';
+import { persistDatabase, queryAll, queryOne, runSqlNoSave } from '../db/database.js';
 
 /** @typedef {{ xp: number, level: number, lastXpTime: number, totalMessages: number }} XpRecord */
 
@@ -29,47 +29,28 @@ function defaultRecord() {
  * @param {string} userId
  * @param {XpRecord} record
  */
-function upsertUserRecord(userId, record) {
+function upsertUserRecord(guildId, userId, record) {
   runSqlNoSave(
-    `INSERT INTO xp_users (user_id, xp, level, last_xp_time, total_messages)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET
+    `INSERT INTO xp_users (guild_id, user_id, xp, level, last_xp_time, total_messages)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(guild_id, user_id) DO UPDATE SET
        xp = excluded.xp,
        level = excluded.level,
        last_xp_time = excluded.last_xp_time,
        total_messages = excluded.total_messages`,
-    [userId, record.xp, record.level, record.lastXpTime, record.totalMessages],
+    [guildId, userId, record.xp, record.level, record.lastXpTime, record.totalMessages],
   );
-}
-
-/** @deprecated Tik suderinamumui — naudok getUserRecord */
-export function loadXpData() {
-  const users = {};
-  for (const row of queryAll('SELECT * FROM xp_users')) {
-    users[String(row.user_id)] = rowToRecord(row);
-  }
-  return { version: 1, users };
-}
-
-/** @deprecated Tik suderinamumui */
-export function saveXpData(data) {
-  withTransaction(() => {
-    for (const [userId, record] of Object.entries(data.users ?? {})) {
-      if (!DISCORD_USER_ID.test(userId)) continue;
-      upsertUserRecord(userId, record);
-    }
-  });
 }
 
 /**
  * @param {string} userId
  * @returns {XpRecord}
  */
-export function getUserRecord(userId) {
-  const row = queryOne('SELECT * FROM xp_users WHERE user_id = ?', [userId]);
+export function getUserRecord(guildId, userId) {
+  const row = queryOne('SELECT * FROM xp_users WHERE guild_id = ? AND user_id = ?', [guildId, userId]);
   if (!row) {
     const record = defaultRecord();
-    upsertUserRecord(userId, record);
+    upsertUserRecord(guildId, userId, record);
     persistDatabase();
     return record;
   }
@@ -80,10 +61,10 @@ export function getUserRecord(userId) {
  * @param {string} userId
  * @param {(record: XpRecord) => void} mutator
  */
-export function mutateUserRecord(userId, mutator) {
-  const record = getUserRecord(userId);
+export function mutateUserRecord(guildId, userId, mutator) {
+  const record = getUserRecord(guildId, userId);
   mutator(record);
-  upsertUserRecord(userId, record);
+  upsertUserRecord(guildId, userId, record);
   persistDatabase();
 }
 
@@ -91,14 +72,14 @@ export function mutateUserRecord(userId, mutator) {
  * @param {number} [limit]
  * @returns {{ userId: string, xp: number, level: number, totalMessages: number }[]}
  */
-export function getTopUsers(limit = 15) {
+export function getTopUsers(guildId, limit = 15) {
   const rows = queryAll(
     `SELECT user_id, xp, level, total_messages
      FROM xp_users
-     WHERE xp > 0
+     WHERE guild_id = ? AND xp > 0
      ORDER BY xp DESC, level DESC
      LIMIT ?`,
-    [limit],
+    [guildId, limit],
   );
 
   return rows

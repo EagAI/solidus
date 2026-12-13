@@ -1,5 +1,4 @@
 import { MessageFlags } from 'discord.js';
-import { config } from '../config.js';
 import {
   GIVEAWAY_MODAL_ID,
   GIVEAWAY_ENTER_PREFIX,
@@ -18,7 +17,7 @@ import { logError } from '../utils/logger.js';
  */
 export function registerGiveaway(client) {
   client.on('interactionCreate', async (interaction) => {
-    if (!interaction.guild || interaction.guild.id !== config.guildId) return;
+    if (!interaction.guild) return;
 
     const isModal = interaction.isModalSubmit() && interaction.customId === GIVEAWAY_MODAL_ID;
     const isEnter =
@@ -100,7 +99,7 @@ async function handleGiveawayModal(interaction) {
       imageUrl,
       winnerCount,
       endsAt: endResult.endsAt,
-    });
+    }, interaction.guild);
 
     await interaction.editReply({
       content: `Giveaway sukurtas kanale <#${record.channelId}>: https://discord.com/channels/${interaction.guild.id}/${record.channelId}/${record.messageId}`,

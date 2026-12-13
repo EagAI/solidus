@@ -4,9 +4,9 @@
 }
 
 .servers h1 {
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(24px, 4vw, 32px);
-  font-weight: 400;
+  font-weight: 700;
   margin-bottom: 6px;
 }
 
@@ -19,7 +19,6 @@
 }
 
 .servers__head p,
-.servers__section header p,
 .servers__empty {
   color: var(--panel-muted);
 }
@@ -30,41 +29,8 @@
   border: 1px dashed var(--panel-line-strong);
 }
 
-/* ——— Sections ——— */
-
-.servers__section {
-  display: grid;
-  gap: 14px;
-}
-
-.servers__section h2 {
-  font-family: "Anta", sans-serif;
-  font-size: 18px;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.servers__section h2 span {
-  font-family: inherit;
-  font-size: 12px;
-  min-width: 24px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 11px;
-  display: inline-grid;
-  place-items: center;
-  background: var(--panel-badge-bg);
-  border: 1px solid var(--panel-badge-border);
-  color: var(--panel-badge-text);
-}
-
-.servers__section header p {
-  font-size: 14px;
-  margin-top: 2px;
+.servers__search {
+  max-width: 420px;
 }
 
 .servers__grid {
@@ -104,7 +70,8 @@
 }
 
 .servers__card--member {
-  opacity: 0.6;
+  opacity: 0.5;
+  filter: grayscale(0.8);
 }
 
 /* Blurred server icon as a faint tint across the left of the card. */
@@ -141,7 +108,8 @@
   place-items: center;
   background: linear-gradient(135deg, #6b4eff, #b849ff);
   color: #fff;
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: 16px;
 }
 

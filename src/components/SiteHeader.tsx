@@ -85,7 +85,7 @@ export default function SiteHeader() {
 
         <div className="site-header__actions">
           <Link to="/panel" className="site-btn site-btn--outline">
-            Prisijungti su Discord
+            Prisijungti
           </Link>
         </div>
 
@@ -126,7 +126,7 @@ export default function SiteHeader() {
         </nav>
         <div className="site-header__drawer-actions">
           <Link to="/panel" className="site-btn site-btn--outline" onClick={closeMenu}>
-            Prisijungti su Discord
+            Prisijungti
           </Link>
         </div>
       </div>

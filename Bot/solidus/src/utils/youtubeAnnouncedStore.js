@@ -4,10 +4,10 @@ import { getSetting, queryOne, runSql } from '../db/database.js';
  * @param {string} ytChannelId
  * @param {string} videoId
  */
-export function isYoutubeVideoAnnounced(ytChannelId, videoId) {
+export function isYoutubeVideoAnnounced(guildId, ytChannelId, videoId) {
   const row = queryOne(
-    'SELECT 1 AS ok FROM youtube_announced_videos WHERE yt_channel_id = ? AND video_id = ?',
-    [ytChannelId, videoId],
+    'SELECT 1 AS ok FROM youtube_announced_videos WHERE guild_id = ? AND yt_channel_id = ? AND video_id = ?',
+    [guildId, ytChannelId, videoId],
   );
   return row != null;
 }
@@ -16,11 +16,11 @@ export function isYoutubeVideoAnnounced(ytChannelId, videoId) {
  * @param {string} ytChannelId
  * @param {string} videoId
  */
-export function markYoutubeVideoAnnounced(ytChannelId, videoId) {
+export function markYoutubeVideoAnnounced(guildId, ytChannelId, videoId) {
   runSql(
-    `INSERT OR IGNORE INTO youtube_announced_videos (yt_channel_id, video_id, announced_at)
-     VALUES (?, ?, ?)`,
-    [ytChannelId, videoId, Date.now()],
+    `INSERT OR IGNORE INTO youtube_announced_videos (guild_id, yt_channel_id, video_id, announced_at)
+     VALUES (?, ?, ?, ?)`,
+    [guildId, ytChannelId, videoId, Date.now()],
   );
 }
 
@@ -42,8 +42,8 @@ export function setYoutubeLastVideoId(ytChannelId, videoId) {
  * Senas bot_settings.youtube → youtube_announced_videos (vienkartinė migracija).
  * @param {string} ytChannelId
  */
-export function migrateLegacyYoutubeState(ytChannelId) {
+export function migrateLegacyYoutubeState(guildId, ytChannelId) {
   const legacy = getSetting('youtube');
   if (!legacy?.initialized || !legacy?.lastVideoId) return;
-  markYoutubeVideoAnnounced(ytChannelId, legacy.lastVideoId);
+  markYoutubeVideoAnnounced(guildId, ytChannelId, legacy.lastVideoId);
 }

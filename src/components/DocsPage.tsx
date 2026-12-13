@@ -7,6 +7,9 @@ import {
   automatikaIcon,
   saugumasIcon,
   tinkinimasIcon,
+  pradziaIcon,
+  idiegimasIcon,
+  komandosIcon,
 } from "../assets";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
@@ -20,16 +23,15 @@ type DocSection = {
 };
 
 const TOC: DocSection[] = [
-  { id: "pradzia", label: "Pradžia", group: "Bendri" },
-  { id: "idiegimas", label: "Įdiegimas", group: "Bendri" },
+  { id: "pradzia", label: "Pradžia", icon: pradziaIcon, group: "Bendri" },
+  { id: "idiegimas", label: "Įdiegimas", icon: idiegimasIcon, group: "Bendri" },
   { id: "panele", label: "Valdymo panelė", icon: tinkinimasIcon, group: "Bendri" },
   { id: "moderavimas", label: "Moderavimas", icon: moderavimasIcon, group: "Funkcijos" },
   { id: "lygiai", label: "Lygiai ir XP", icon: ekonomikaIcon, group: "Funkcijos" },
-  { id: "irankiai", label: "Tiketai ir giveaway", icon: irankiaiIcon, group: "Funkcijos" },
+  { id: "irankiai", label: "Tiketai, rolės ir giveaway", icon: irankiaiIcon, group: "Funkcijos" },
   { id: "automatika", label: "Automatika", icon: automatikaIcon, group: "Funkcijos" },
   { id: "apsauga", label: "Apsauga", icon: saugumasIcon, group: "Funkcijos" },
-  { id: "komandos", label: "Visos komandos", group: "Naudojimas" },
-  { id: "duk", label: "DUK", group: "Naudojimas" },
+  { id: "komandos", label: "Visos komandos", icon: komandosIcon, group: "Naudojimas" },
 ];
 
 type Indicator = { top: number; height: number };
@@ -218,36 +220,68 @@ export default function DocsPage() {
               <h2>Valdymo panelė</h2>
             </div>
             <p>
-              Prisijungęs su Discord matai visus savo serverius, suskirstytus į
-              tris grupes:
+              Prisijungęs su Discord matai vieną serverių sąrašą su paieška.
+              Viršuje serveriai, kuriuose Solidus jau yra ir tu turi Administrator
+              ar Manage Server teisę („Valdyti“), po jų serveriai, kuriuose esi
+              administratorius, bet boto dar nėra („Pakviesti“), o apačioje visi
+              kiti (pilki, tik peržiūrai).
             </p>
             <div className="docs__table-wrap">
               <table className="docs__table">
                 <thead>
                   <tr>
-                    <th>Grupė</th>
-                    <th>Kas čia patenka</th>
-                    <th>Ką gali daryti</th>
+                    <th>Puslapis</th>
+                    <th>Ką ten darai</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td>Valdomi serveriai</td>
+                    <td>Apžvalga</td>
                     <td>
-                      Esi savininkas, Administrator arba turi Manage Server, ir
-                      Solidus jau yra
+                      Narių skaičius, atviri tiketai, nariai su XP, įjungti
+                      moduliai ir boto būsena.
                     </td>
-                    <td>„Valdyti“ — keisti serverio nustatymus</td>
                   </tr>
                   <tr>
-                    <td>Pakviesk Solidus</td>
-                    <td>Turi tas pačias teises, bet boto dar nėra</td>
-                    <td>„Pakviesti“ — įkelti botą</td>
+                    <td>Pasisveikinimas / Atsisveikinimas / Auto-rolė</td>
+                    <td>Žinutės naujiems ir išeinantiems nariams, rolė prisijungus.</td>
                   </tr>
                   <tr>
-                    <td>Kiti serveriai</td>
-                    <td>Esi paprastas narys</td>
-                    <td>Tik matai, ar Solidus ten veikia</td>
+                    <td>Lygiai ir XP</td>
+                    <td>Tikra lyderių lentelė ir lygio kortelės fonas.</td>
+                  </tr>
+                  <tr>
+                    <td>Tiketai</td>
+                    <td>
+                      Kategorijos, palaikymo rolės, kanalas, tiketų panelės
+                      siuntimas ir visų tiketų sąrašas.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Giveaway</td>
+                    <td>Visų serverio giveaway sąrašas.</td>
+                  </tr>
+                  <tr>
+                    <td>Rolės</td>
+                    <td>
+                      Rolių panelės su mygtukais: antraštė, kanalas, iki 25
+                      rolių su savo tekstu ir emoji, siuntimas į kanalą.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Moderavimas</td>
+                    <td>
+                      Visos moderavimo bylos: įspėjimai, laiko limitai, išmetimai
+                      ir banai. Įspėjimus galima pašalinti.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Moduliai ir kanalai</td>
+                    <td>
+                      Kiekvienos funkcijos kanalai ir rolės (logai, verifikacija,
+                      balso kanalai, YouTube, moderatorių rolės), taip pat
+                      įtraukimas į serverių katalogą.
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -279,7 +313,8 @@ export default function DocsPage() {
             </div>
             <p>
               Moderavimo komandas gali naudoti serverio savininkas ir
-              moderatorių rolės.
+              moderatorių rolės, nustatytos panelėje (Moduliai ir kanalai). Jei
+              rolės nenustatytos, moderuoti gali serverio administratoriai.
             </p>
             <div className="docs__table-wrap">
               <table className="docs__table">
@@ -325,6 +360,30 @@ export default function DocsPage() {
                   </tr>
                   <tr>
                     <td>
+                      <code>/admin warn</code>
+                    </td>
+                    <td>
+                      Įspėja narį su priežastimi. Narys gauna asmeninę žinutę,
+                      įspėjimas įrašomas į bylas.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>/admin bylos</code>
+                    </td>
+                    <td>
+                      Parodo nario įspėjimus ir visą moderavimo istoriją šiame
+                      serveryje.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>/admin unwarn</code>
+                    </td>
+                    <td>Pašalina įspėjimą pagal jo numerį.</td>
+                  </tr>
+                  <tr>
+                    <td>
                       <code>/slap</code>
                     </td>
                     <td>
@@ -336,8 +395,9 @@ export default function DocsPage() {
               </table>
             </div>
             <p>
-              Redaguotos ir ištrintos žinutės automatiškai užfiksuojamos logų
-              kanale.
+              Kiekvienas ban, kick, timeout ir įspėjimas įrašomas į serverio
+              bylas, kurias matai panelės skiltyje „Moderavimas“. Redaguotos ir
+              ištrintos žinutės automatiškai užfiksuojamos logų kanale.
             </p>
           </section>
 
@@ -390,14 +450,26 @@ export default function DocsPage() {
             <p className="docs__eyebrow">Funkcijos</p>
             <div className="docs__heading-row">
               <img src={irankiaiIcon} alt="" width={32} height={32} />
-              <h2>Tiketai ir giveaway</h2>
+              <h2>Tiketai, rolės ir giveaway</h2>
             </div>
             <ul className="docs__bullets">
               <li>
-                <strong>Tiketai</strong> — <code>/ticket</code> išsiunčia
-                skydelį į kanalą. Narys pasirenka kategoriją (Pagalba,
-                Pranešimas, Klausimas), ir botas sukuria privatų kanalą su
-                komanda. Visa tiketų istorija matoma panelėje.
+                <strong>Tiketai</strong> — panelėje (Tiketai → Nustatymai)
+                pasirenki kategorijas, palaikymo roles ir kanalą, tada spaudi
+                „Siųsti tiketų panelę“: botas išsiunčia žinutę su mygtuku
+                kiekvienai kategorijai (tą patį daro ir <code>/ticket</code>).
+                Narys paspaudžia mygtuką, ir botas sukuria privatų kanalą.
+                Panelėje matai visus tiketus su pokalbiu, gali tiketą perimti
+                arba uždaryti. Uždarius kanalas ištrinamas, bet pokalbis lieka
+                panelėje.
+              </li>
+              <li>
+                <strong>Rolės</strong> — panelėje (Bendruomenė → Rolės)
+                sukuri panelę: antraštę, aprašymą, kanalą ir iki 25 rolių, kiekvienai
+                savo mygtuko tekstą ir emoji. „Siųsti į kanalą“ išsiunčia žinutę su
+                mygtukais, o pakeitus panelę tas pats mygtukas atnaujina jau išsiųstą
+                žinutę. Narys paspaudžia mygtuką ir rolę gauna, paspaudęs dar kartą
+                nusiima. Boto rolė serveryje turi būti aukščiau už dalijamas roles.
               </li>
               <li>
                 <strong>Giveaway</strong> — <code>/giveaway create</code>{" "}
@@ -525,7 +597,10 @@ export default function DocsPage() {
                       <code>/admin …</code>
                     </td>
                     <td>Moderatoriai</td>
-                    <td>ban, kick, timeout, bomb, purge, lygisbg.</td>
+                    <td>
+                      ban, kick, timeout, warn, bylos, unwarn, bomb, purge,
+                      lygisbg.
+                    </td>
                   </tr>
                   <tr>
                     <td>
@@ -550,53 +625,6 @@ export default function DocsPage() {
                   </tr>
                 </tbody>
               </table>
-            </div>
-          </section>
-
-          <section className="docs__section" id="duk">
-            <p className="docs__eyebrow">Naudojimas</p>
-            <h2>Dažni klausimai</h2>
-            <div className="docs__faq">
-              <details open>
-                <summary>Kodėl nematau savo serverio panelėje?</summary>
-                <p>
-                  Panelė leidžia valdyti tik serverius, kuriuose esi savininkas
-                  arba turi Administrator ar Manage Server teisę. Jei teisę
-                  gavai ką tik, spausk „Atnaujinti sąrašą“.
-                </p>
-              </details>
-              <details>
-                <summary>
-                  Pakviečiau botą, bet serveris vis dar „Pakviesk Solidus“
-                  skiltyje.
-                </summary>
-                <p>
-                  Grįžk į panelės skirtuką — sąrašas atsinaujina automatiškai.
-                  Jei ne, spausk „Atnaujinti sąrašą“.
-                </p>
-              </details>
-              <details>
-                <summary>Kodėl komanda nerodoma Discord meniu?</summary>
-                <p>
-                  Gali būti, kad modulis išjungtas panelėje, arba tau trūksta
-                  teisės (pvz. <code>/ticket</code> reikia Manage Channels).
-                  Paleisk Discord iš naujo, kad atsinaujintų komandų sąrašas.
-                </p>
-              </details>
-              <details>
-                <summary>Kaip išjungti funkciją, kurios nereikia?</summary>
-                <p>
-                  Panelėje pasirink serverį ir išjunk modulį. Pakeitimai
-                  įsigalioja iš karto.
-                </p>
-              </details>
-              <details>
-                <summary>Kaip gauti daugiau pagalbos?</summary>
-                <p>
-                  Eik į <Link to="/pagalba#kontaktai">Pagalbos</Link> puslapį —
-                  ten rasi kontaktus ir <Link to="/uptime">sistemos statusą</Link>.
-                </p>
-              </details>
             </div>
           </section>
         </main>

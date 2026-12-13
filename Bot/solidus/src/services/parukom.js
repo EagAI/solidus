@@ -66,7 +66,7 @@ function splitColumns(entries) {
  * @param {import('../utils/parukomStore.js').ParukomSession} session
  * @param {{ ended?: boolean }} [opts]
  */
-export function buildParukomMessage(session, opts = {}) {
+export function buildParukomMessage(session, guildId, opts = {}) {
   const ended = opts.ended ?? session.ended ?? Date.now() >= session.endsAt;
   const embed = new EmbedBuilder()
     .setColor(THEME_ACCENT_COLOR)
@@ -92,7 +92,7 @@ export function buildParukomMessage(session, opts = {}) {
   const row = new ActionRowBuilder().addComponents(button);
   const file = new AttachmentBuilder(PARUKOM_IMAGE_PATH, { name: IMAGE_NAME });
 
-  const roleId = loadModules().parukom.roleId || config.rukaliaiRoleId;
+  const roleId = loadModules(guildId).parukom.roleId;
 
   return {
     content: `<@&${roleId}>`,
@@ -117,7 +117,7 @@ async function refreshParukomMessage(client, sessionId) {
   const msg = await channel.messages.fetch(session.messageId).catch(() => null);
   if (!msg) return;
 
-  const payload = buildParukomMessage(session);
+  const payload = buildParukomMessage(session, channel.guildId);
   await msg.edit({
     content: payload.content,
     embeds: payload.embeds,
@@ -185,7 +185,7 @@ export async function createParukomPost(interaction) {
     endsAt,
   });
 
-  const payload = buildParukomMessage(session);
+  const payload = buildParukomMessage(session, interaction.guildId);
   const msg = await interaction.channel.send(payload);
 
   mutateParukomSession(sessionId, (s) => {
@@ -248,7 +248,7 @@ export async function handleParukomPress(interaction, sessionId) {
     return;
   }
 
-  const moduleXp = loadModules().parukom.xp;
+  const moduleXp = loadModules(interaction.guildId).parukom.xp;
   const xpResult = addXp(member, Number.isFinite(moduleXp) ? moduleXp : config.rukaliaiGivenXp);
   if (xpResult.announceLevel) {
     announceLevelUp(interaction.client, member, xpResult.announceLevel, {

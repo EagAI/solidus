@@ -106,7 +106,7 @@ function migrateXp(database) {
       database,
       `INSERT INTO xp_users (user_id, xp, level, last_xp_time, total_messages)
        VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET
+       ON CONFLICT(guild_id, user_id) DO UPDATE SET
          xp = excluded.xp,
          level = excluded.level,
          last_xp_time = excluded.last_xp_time,
@@ -138,7 +138,7 @@ function migrateState(database) {
     runOnDb(
       database,
       `INSERT INTO link_exceptions (user_id, expires_at) VALUES (?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET expires_at = excluded.expires_at`,
+       ON CONFLICT(guild_id, user_id) DO UPDATE SET expires_at = excluded.expires_at`,
       [userId, expiresAt],
     );
   }
@@ -210,7 +210,7 @@ function migrateRoleMemory(database) {
     runOnDb(
       database,
       `INSERT INTO role_memory (user_id, role_ids, saved_at) VALUES (?, ?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET
+       ON CONFLICT(guild_id, user_id) DO UPDATE SET
          role_ids = excluded.role_ids,
          saved_at = excluded.saved_at`,
       [userId, JSON.stringify(record.roleIds ?? []), record.savedAt ?? Date.now()],

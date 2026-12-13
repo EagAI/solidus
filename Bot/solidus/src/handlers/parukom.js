@@ -1,5 +1,4 @@
 import { MessageFlags } from 'discord.js';
-import { config } from '../config.js';
 import { handleParukomPress, parseParukomSessionId } from '../services/parukom.js';
 import { logError } from '../utils/logger.js';
 
@@ -9,7 +8,6 @@ import { logError } from '../utils/logger.js';
 export function registerParukom(client) {
   client.on('interactionCreate', async (interaction) => {
     if (!interaction.isButton() || !interaction.guild) return;
-    if (interaction.guild.id !== config.guildId) return;
 
     const sessionId = parseParukomSessionId(interaction.customId);
     if (!sessionId) return;

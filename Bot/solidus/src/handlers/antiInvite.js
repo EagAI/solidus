@@ -1,5 +1,7 @@
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
+import { guildChannel } from '../utils/guildChannel.js';
 import { findDiscordInviteLinks } from '../utils/inviteDetect.js';
 import { buildScamLogRow } from '../services/scamLogButtons.js';
 import { logError, logInfo, logWarn } from '../utils/logger.js';
@@ -12,7 +14,9 @@ const EXCEPTION_PREFIX = 'antiinv:exception:';
  * @param {string[]} links
  */
 async function postAdminActionLog(client, message, links) {
-  const logCh = await client.channels.fetch(config.adminActionsChannelId);
+  const channelId = loadModules(message.guild.id).moderation.adminChannelId;
+  if (!channelId) return;
+  const logCh = await guildChannel(message.guild, channelId);
   if (!logCh?.isTextBased()) {
     logWarn('antiInvite', 'Admin kanalas nerastas.');
     return;
@@ -54,7 +58,7 @@ async function postAdminActionLog(client, message, links) {
  * @returns {Promise<boolean>}
  */
 export async function handleAntiInvite(client, message) {
-  if (!message.guild || message.guild.id !== config.guildId) return false;
+  if (!message.guild || !loadModules(message.guild.id).moderation.antiInvite) return false;
   if (message.author.bot || message.system) return false;
 
   const links = findDiscordInviteLinks(message.content);

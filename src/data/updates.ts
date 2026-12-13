@@ -19,6 +19,26 @@ export const UPDATE_TAG_LABEL: Record<UpdateTag, string> = {
 /** Bot + panel release notes, newest first. Add new releases to the top. */
 export const UPDATES: UpdateItem[] = [
   {
+    id: "0-11-0",
+    version: "0.11.0",
+    date: "2026-12-13",
+    title: "Solidus bet kuriame serveryje, tiketai ir moderavimo bylos",
+    summary:
+      "Botas veikia visuose serveriuose, o panelė gavo tiketų valdymą, moderavimo bylas ir naują išvaizdą.",
+    tag: "nauja",
+    changes: [
+      "Visos funkcijos veikia bet kuriame serveryje: kanalai ir rolės nustatomi panelėje",
+      "Vienas serverių sąrašas su paieška: valdomi serveriai viršuje",
+      "Tiketų panelė siunčiama iš panelės, mygtukas kiekvienai kategorijai",
+      "Tiketus galima perimti ir uždaryti panelėje, pokalbis lieka išsaugotas",
+      "Naujos komandos /admin warn, /admin bylos ir /admin unwarn",
+      "Kiekvienas ban, kick, timeout ir įspėjimas įrašomas į bylas, matomas panelėje",
+      "Apžvalga ir lyderių lentelė rodo tikrus serverio duomenis",
+      "Rolių mygtukai: panelėje sukuri žinutę, kurioje nariai patys pasiima ir nusiima roles",
+      "Pataisyta: nauji tiketai gaudavo numerį 0 vietoj tikro",
+    ],
+  },
+  {
     id: "0-10-0",
     version: "0.10.0",
     date: "2026-10-04",

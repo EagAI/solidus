@@ -57,7 +57,7 @@ export function registerAdminButtons(client) {
     }
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    grantLinkException(targetUserId, config.inviteTimeoutMs);
+    grantLinkException(guildId, targetUserId, config.inviteTimeoutMs);
     const hours = Math.round(config.inviteTimeoutMs / 3_600_000);
     logInfo(
       'admin',

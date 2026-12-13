@@ -1,5 +1,6 @@
 import { AttachmentBuilder } from 'discord.js';
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
+import { guildChannel } from '../utils/guildChannel.js';
 import { LEVEL_MILESTONE } from '../constants.js';
 import { buildLevelUpImage, isLevelMilestoneLevel } from '../utils/levelUpImage.js';
 import { grantLevelRole } from './levelRoles.js';
@@ -29,7 +30,9 @@ export async function announceLevelUp(client, member, level, opts = {}) {
   }
 
   try {
-    const channel = await client.channels.fetch(config.levelUpChannelId);
+    const channelId = loadModules(member.guild.id).levels.channelId;
+    if (!channelId) return;
+    const channel = await guildChannel(member.guild, channelId);
     if (!channel?.isTextBased()) {
       logError('xp', 'Level-up kanalas nerastas arba ne tekstinis.');
       return;

@@ -26,10 +26,7 @@ const commands = new Map([
 export async function registerSlashCommands(client, onlyGuildId) {
   if (!client.user) return;
 
-  const guildIds = onlyGuildId
-    ? [onlyGuildId]
-    : [...client.guilds.cache.keys()];
-  if (!guildIds.length && config.guildId) guildIds.push(config.guildId);
+  const guildIds = onlyGuildId ? [onlyGuildId] : [...client.guilds.cache.keys()];
 
   const rest = new REST().setToken(config.token);
   for (const guildId of guildIds) {
@@ -54,7 +51,6 @@ export async function registerSlashCommands(client, onlyGuildId) {
 export function registerCommandInteractions(client) {
   client.on('interactionCreate', async (interaction) => {
     if (!interaction.isChatInputCommand() || !interaction.guild) return;
-    if (interaction.guild.id !== config.guildId) return;
 
     const handler = commands.get(interaction.commandName);
     if (!handler) return;

@@ -1,5 +1,5 @@
 import { PermissionFlagsBits } from 'discord.js';
-import { config } from '../config.js';
+import { idList, loadModules } from '../modules/settings.js';
 
 /**
  * @param {import('discord.js').GuildMember} member
@@ -7,8 +7,10 @@ import { config } from '../config.js';
  */
 export function isModerator(member) {
   if (member.guild.ownerId === member.id) return true;
-  if (!config.modRoleIds.length) return false;
-  return config.modRoleIds.some((roleId) => member.roles.cache.has(roleId));
+  const modRoleIds = idList(loadModules(member.guild.id).moderation.modRoleIds);
+  // No mod roles set in the panel yet: server admins moderate.
+  if (!modRoleIds.length) return member.permissions?.has?.(PermissionFlagsBits.Administrator) === true;
+  return modRoleIds.some((roleId) => member.roles.cache.has(roleId));
 }
 
 /**

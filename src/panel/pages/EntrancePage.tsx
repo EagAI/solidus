@@ -88,7 +88,7 @@ export default function EntrancePage() {
             id="welcome-ch"
             className="panel-input"
             value={entrance.channelId}
-            placeholder="Tuščia = WELCOME_CHANNEL_ID iš .env"
+            placeholder="Kanalo ID"
             onChange={(e) => patch({ channelId: e.target.value.trim() })}
           />
         </div>

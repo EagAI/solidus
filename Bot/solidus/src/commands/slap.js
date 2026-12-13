@@ -14,7 +14,7 @@ export const slapCommand = new SlashCommandBuilder()
  * @param {import('discord.js').ChatInputCommandInteraction} interaction
  */
 export async function executeSlap(interaction) {
-  const slap = loadModules().slap;
+  const slap = loadModules(interaction.guildId).slap;
   if (!slap.enabled) {
     await interaction.reply({
       content: 'Slap modulis išjungtas panelėje.',

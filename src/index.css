@@ -18,10 +18,16 @@ body,
   min-height: 100%;
 }
 
+/* Two fonts on the site: a techno display face for headings, one neutral sans for the rest. */
+:root {
+  --font-display: "Exo 2", sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
 body {
   background: #010103;
   color: #fff;
-  font-family: "Open Sans", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   text-rendering: optimizeLegibility;

@@ -1,5 +1,5 @@
 import { AuditLogEvent } from 'discord.js';
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 import {
   forgetCachedMessage,
   getCachedMessage,
@@ -75,7 +75,7 @@ async function resolveDeleteContext(client, message, channelHint = null) {
 
   const channelId = channel?.id ?? message.channelId;
   const guildId = message.guild?.id ?? channel?.guildId ?? message.guildId ?? null;
-  if (!guildId || guildId !== config.guildId || !channelId) return null;
+  if (!guildId || !channelId || !loadModules(guildId).messageLogs.enabled) return null;
 
   let guild = message.guild ?? channel?.guild ?? client.guilds.cache.get(guildId) ?? null;
   if (!guild) {
@@ -152,6 +152,7 @@ async function logDeletedMessage(client, message, forcedDeleter = null, channelH
       forcedDeleter ?? (await resolveMessageDeleter(ctx.guild, ctx.channelId, authorId));
 
     await logEmbed({
+      guild: ctx.guild,
       title: 'Žinutė ištrinta',
       color: 0xed4245,
       image: pickLogPreviewImage(attachments) ?? undefined,
@@ -192,7 +193,7 @@ export function registerMessageDeleteLog(client) {
   });
 
   client.on('messageDeleteBulk', async (messages, channel) => {
-    if (!channel.guildId || channel.guildId !== config.guildId) return;
+    if (!channel.guildId || !loadModules(channel.guildId).messageLogs.enabled) return;
 
     await delay(500);
 

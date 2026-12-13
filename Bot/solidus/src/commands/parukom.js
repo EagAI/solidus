@@ -12,7 +12,7 @@ export const parukomCommand = new SlashCommandBuilder()
  * @param {import('discord.js').ChatInputCommandInteraction} interaction
  */
 export async function executeParukom(interaction) {
-  if (!loadModules().parukom.enabled) {
+  if (!loadModules(interaction.guildId).parukom.enabled) {
     await interaction.reply({
       content: 'Parukom modulis išjungtas panelėje.',
       flags: MessageFlags.Ephemeral,

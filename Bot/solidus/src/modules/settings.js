@@ -1,9 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FILE = path.join(__dirname, '../../data/panel-modules.json');
+import { getSetting, setSetting } from '../db/database.js';
 
 export const DEFAULT_MODULES = {
   entrance: {
@@ -23,6 +18,8 @@ export const DEFAULT_MODULES = {
   levels: {
     enabled: true,
     backgroundUrl: '',
+    /** Level-up announcements; empty = no announcement. */
+    channelId: '',
   },
   leaderboard: {
     enabled: true,
@@ -41,7 +38,10 @@ export const DEFAULT_MODULES = {
   },
   tickets: {
     enabled: true,
+    /** Discord category the ticket channels are created in. */
     categoryId: '',
+    /** Where the panel's "Siųsti tiketų panelę" posts the open-ticket message. */
+    panelChannelId: '',
     staffRoleIds: '',
     title: 'Pagalba',
     description:
@@ -52,6 +52,52 @@ export const DEFAULT_MODULES = {
       { id: 'question', name: 'Klausimas' },
     ],
     history: [],
+  },
+  /** Rules message with a button that gives roleId. */
+  verify: {
+    enabled: false,
+    channelId: '',
+    roleId: '',
+  },
+  /** Save roles on leave, give them back on rejoin. */
+  roleMemory: {
+    enabled: false,
+  },
+  /** Edited / deleted message log. */
+  messageLogs: {
+    enabled: false,
+    channelId: '',
+  },
+  moderation: {
+    modRoleIds: '',
+    /** Admin alert channel for anti-invite and anti-scam. */
+    adminChannelId: '',
+    antiInvite: false,
+    antiScam: false,
+    /** Empty = scan every channel. */
+    scamChannelIds: '',
+    /** Image-only channels. */
+    mediaChannelIds: '',
+  },
+  voice: {
+    enabled: false,
+    categoryId: '',
+  },
+  youtube: {
+    enabled: false,
+    /** UC… id, @handle or channel URL. */
+    channel: '',
+    announceChannelId: '',
+  },
+  giveaway: {
+    channelId: '',
+  },
+  /** Public server catalog ("Atrask serverius"), opt-in. */
+  catalog: {
+    enabled: false,
+    description: '',
+    category: '',
+    inviteUrl: '',
   },
   extras: {
     hitcar: false,
@@ -66,12 +112,20 @@ function isHex(value) {
 
 export function mergeModules(partial) {
   const base = structuredClone(DEFAULT_MODULES);
-  if (!partial || typeof partial !== 'object' || partial.guilds) return base;
+  if (!partial || typeof partial !== 'object' || Array.isArray(partial)) return base;
+  // Panel input is untrusted: keep only known fields, coerced to the default's type.
   for (const key of Object.keys(base)) {
-    if (partial[key] && typeof partial[key] === 'object' && !Array.isArray(partial[key])) {
-      Object.assign(base[key], partial[key]);
-    } else if (partial[key] !== undefined) {
-      base[key] = partial[key];
+    const src = partial[key];
+    if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+    for (const [field, def] of Object.entries(base[key])) {
+      const value = src[field];
+      if (value === undefined || value === null) continue;
+      if (typeof def === 'boolean') base[key][field] = value === true;
+      else if (typeof def === 'number') {
+        const n = Number(value);
+        if (Number.isFinite(n)) base[key][field] = n;
+      } else if (typeof def === 'string') base[key][field] = String(value).slice(0, 4000);
+      else if (Array.isArray(def) && Array.isArray(value)) base[key][field] = value;
     }
   }
   if (!isHex(base.leaderboard.accent)) base.leaderboard.accent = DEFAULT_MODULES.leaderboard.accent;
@@ -79,31 +133,21 @@ export function mergeModules(partial) {
   return base;
 }
 
-function readStore() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    if (raw?.guilds && typeof raw.guilds === 'object') return raw;
-    if (raw?.entrance) return { guilds: { default: raw } };
-  } catch {
-    /* naujas failas */
-  }
-  return { guilds: {} };
+/** Comma-separated ids from the panel → array. */
+export function idList(value) {
+  return String(value || '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
 }
 
-function writeStore(store) {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(store, null, 2));
+export function loadModules(guildId) {
+  return mergeModules(guildId ? getSetting(`modules:${guildId}`) : null);
 }
 
-export function loadModules(guildId = 'default') {
-  const store = readStore();
-  return mergeModules(store.guilds[guildId] || store.guilds.default);
-}
-
-export function saveModules(partial, guildId = 'default') {
-  const store = readStore();
-  const next = mergeModules({ ...(store.guilds[guildId] || {}), ...partial });
-  store.guilds[guildId] = next;
-  writeStore(store);
+export function saveModules(partial, guildId) {
+  if (!guildId) throw new Error('saveModules: guildId required');
+  const next = mergeModules({ ...(getSetting(`modules:${guildId}`) || {}), ...partial });
+  setSetting(`modules:${guildId}`, next);
   return next;
 }

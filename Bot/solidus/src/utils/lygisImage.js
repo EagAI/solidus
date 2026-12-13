@@ -28,8 +28,8 @@ export async function buildLygisImage(member, override = {}) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
 
-  const guildBg = loadModules().levels.backgroundUrl;
-  const customBg = getLygisBackground(member.id) ?? (guildBg ? { url: guildBg } : null);
+  const guildBg = loadModules(member.guild.id).levels.backgroundUrl;
+  const customBg = getLygisBackground(member.guild.id, member.id) ?? (guildBg ? { url: guildBg } : null);
   let patternImage = null;
 
   if (customBg?.url) {
@@ -92,7 +92,7 @@ export async function buildLygisImage(member, override = {}) {
   const contentX = avatarX + avatarSize + 28;
   const contentW = cardX + cardW - contentX - 24;
 
-  const stored = getUserRecord(member.id);
+  const stored = getUserRecord(member.guild.id, member.id);
   const xp = override.xp ?? stored.xp;
   const info = getProgressInfo(xp);
 

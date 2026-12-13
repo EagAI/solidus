@@ -91,7 +91,6 @@ function NavBranch({ item }: { item: PanelNavItem }) {
         className={({ isActive }) => "panel__nav-link" + (isActive ? " is-active" : "")}
       >
         <span>{item.label}</span>
-        {item.badge ? <span className="panel__nav-badge">{item.badge}</span> : null}
       </NavLink>
     );
   }
@@ -236,12 +235,7 @@ export default function PanelLayout() {
   }
 
   const signedIn = session.status === "ready";
-  const nav = guildId && signedIn
-    ? PANEL_NAV
-    : PANEL_NAV.filter((group) => group.id === "home").map((group) => ({
-        ...group,
-        items: group.items.filter((item) => item.to === "/panel"),
-      }));
+  const nav = guildId && signedIn ? PANEL_NAV : [];
 
   const blocked =
     session.status === "guest" ||
@@ -421,24 +415,44 @@ export default function PanelLayout() {
         />
 
         <aside className={`panel__sidebar${menuOpen ? " is-open" : ""}`}>
-          <div className="panel__mascot" aria-hidden="true">
-            <img src={robot} alt="" />
-          </div>
+          <Link to="/panel" className="panel__guild">
+            {activeGuild ? (
+              activeGuild.icon ? (
+                <img className="panel__guild-icon" src={activeGuild.icon} alt="" />
+              ) : (
+                <span className="panel__guild-icon">{initials(activeGuild.name)}</span>
+              )
+            ) : null}
+            <span className="panel__guild-meta">
+              <strong>{activeGuild?.name ?? "Serveriai"}</strong>
+              <span>{activeGuild ? "Keisti serverį" : "Pasirink serverį"}</span>
+            </span>
+          </Link>
 
           <nav aria-label="Panelio navigacija">
             {nav.map((group) => (
-              <div key={group.id} className="panel__nav-group">
+              <div
+                key={group.id}
+                className={"panel__nav-group" + (group.soon ? " panel__nav-group--soon" : "")}
+              >
                 {group.label ? (
                   <p className="panel__nav-label">{group.label}</p>
                 ) : null}
-                {group.items.map((item) => (
-                  <NavBranch key={item.to} item={item} />
-                ))}
+                {group.soon ? (
+                  <ul className="panel__nav-soon">
+                    {group.items.map((item) => (
+                      <li key={item.to}>{item.label}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  group.items.map((item) => <NavBranch key={item.to} item={item} />)
+                )}
               </div>
             ))}
           </nav>
 
           <div className="panel__sidebar-footer">
+            <img className="panel__mascot" src={robot} alt="" aria-hidden="true" />
             <Link to="/dokumentacija" className="panel__docs-link">
               Dokumentacija
             </Link>

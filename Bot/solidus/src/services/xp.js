@@ -1,5 +1,6 @@
 import { XP_BASE, XP_MULTIPLIER, LEVEL_MILESTONE } from '../constants.js';
 import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 import { getUserRecord, mutateUserRecord, getTopUsers } from '../utils/xpStore.js';
 
 /**
@@ -62,13 +63,14 @@ export function getProgressInfo(xp) {
  */
 export function addXp(member, amount) {
   const userId = member.id;
-  const record = getUserRecord(userId);
+  const guildId = member.guild.id;
+  const record = getUserRecord(guildId, userId);
   const oldXp = record.xp;
   const oldLevel = getLevelFromXp(oldXp);
   const newXp = oldXp + amount;
   const newLevel = getLevelFromXp(newXp);
 
-  mutateUserRecord(userId, (r) => {
+  mutateUserRecord(guildId, userId, (r) => {
     r.xp = newXp;
     r.level = newLevel;
   });
@@ -93,22 +95,23 @@ export function addXp(member, amount) {
  * @param {import('discord.js').Message} message
  */
 export async function handleMessageXp(message) {
-  if (!message.guild || message.guild.id !== config.guildId) return null;
+  if (!message.guild || !loadModules(message.guild.id).levels.enabled) return null;
   if (message.author.bot || message.system) return null;
   if (!message.content || message.content.trim().length < 3) return null;
 
+  const guildId = message.guild.id;
   const userId = message.author.id;
-  const record = getUserRecord(userId);
+  const record = getUserRecord(guildId, userId);
   const now = Date.now();
 
   if (now - record.lastXpTime < config.xpCooldownMs) return null;
 
-  mutateUserRecord(userId, (r) => {
+  mutateUserRecord(guildId, userId, (r) => {
     r.lastXpTime = now;
     r.totalMessages += 1;
   });
 
-  const member = message.member ?? { id: userId };
+  const member = message.member ?? { id: userId, guild: message.guild };
   return addXp(member, config.xpPerMessage);
 }
 

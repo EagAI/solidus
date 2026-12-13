@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { idList, loadModules } from '../modules/settings.js';
 import { logError, logInfo } from '../utils/logger.js';
 
 const WARN_DELETE_MS = 5000;
@@ -29,8 +29,7 @@ export function isValidMediaOnlyMessage(message) {
  * @returns {boolean}
  */
 export function isMediaOnlyChannel(message) {
-  if (!config.mediaChannelIds?.length) return false;
-  return config.mediaChannelIds.includes(message.channelId);
+  return idList(loadModules(message.guildId).moderation.mediaChannelIds).includes(message.channelId);
 }
 
 /**

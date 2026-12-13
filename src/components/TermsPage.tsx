@@ -125,7 +125,22 @@ const SECTIONS = [
     ],
     list: [
       "El. paštas: support@solidus.bot",
-      "Pagalba svetainėje: /pagalba",
+      "Kontaktai svetainėje: solidus.bot/kontaktai",
+    ],
+  },
+  {
+    id: "privatumas",
+    title: "Privatumo politika",
+    body: [
+      "Saugome tik tai, ko reikia boto funkcijoms: serverio nustatymus, narių XP ir lygius, tiketų pokalbius ir moderavimo logus.",
+      "Prisijungus prie panelės matome tavo Discord vardą, avatarą ir serverių sąrašą, tik tam, kad parodytume, kuriuos serverius gali valdyti. Duomenys nenaudojami reklamai ir neperduodami tretiesiems asmenims.",
+    ],
+  },
+  {
+    id: "slapukai",
+    title: "Slapukai",
+    body: [
+      "Naudojame tik vieną būtiną slapuką: prisijungimo prie panelės sesijai. Panelės tema ir pasirinktas serveris išsaugomi tavo naršyklėje. Reklaminių ar sekimo slapukų nėra.",
     ],
   },
 ] as const;
@@ -144,8 +159,8 @@ export default function TermsPage() {
         </p>
         <p className="terms__meta">Paskutinį kartą atnaujinta: 2026-07-28</p>
         <div className="terms__hero-actions">
-          <Link to="/pagalba" className="site-btn site-btn--outline">
-            Pagalba
+          <Link to="/kontaktai" className="site-btn site-btn--outline">
+            Kontaktai
           </Link>
           <a href="mailto:support@solidus.bot" className="site-btn site-btn--gradient">
             support@solidus.bot

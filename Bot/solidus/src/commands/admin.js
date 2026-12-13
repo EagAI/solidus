@@ -4,6 +4,9 @@ import {
   handleAdminKick,
   handleAdminTimeout,
   handleAdminBomb,
+  handleAdminWarn,
+  handleAdminCases,
+  handleAdminUnwarn,
 } from '../services/adminModeration.js';
 import { handleAdminLiveCheck, handleAdminTestLive } from '../services/youtubeRss.js';
 import { isModerator } from '../utils/modCheck.js';
@@ -85,6 +88,27 @@ export const adminCommand = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub
+      .setName('warn')
+      .setDescription('Įspėja narį (įrašoma į bylas)')
+      .addUserOption((opt) => opt.setName('user').setDescription('Narys').setRequired(true))
+      .addStringOption((opt) =>
+        opt.setName('priezastis').setDescription('Priežastis').setMaxLength(500).setRequired(true),
+      ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('bylos')
+      .setDescription('Nario įspėjimai ir moderavimo istorija')
+      .addUserOption((opt) => opt.setName('user').setDescription('Narys').setRequired(true)),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('unwarn')
+      .setDescription('Pašalina įspėjimą pagal numerį')
+      .addIntegerOption((opt) => opt.setName('id').setDescription('Įspėjimo numeris').setMinValue(1).setRequired(true)),
+  )
+  .addSubcommand((sub) =>
+    sub
       .setName('purge')
       .setDescription('Ištrina žinutes šiame kanale')
       .addIntegerOption((opt) =>
@@ -156,6 +180,21 @@ export async function executeAdmin(interaction) {
     return;
   }
 
+  if (sub === 'warn') {
+    await handleAdminWarn(interaction);
+    return;
+  }
+
+  if (sub === 'bylos') {
+    await handleAdminCases(interaction);
+    return;
+  }
+
+  if (sub === 'unwarn') {
+    await handleAdminUnwarn(interaction);
+    return;
+  }
+
   if (sub === 'bomb') {
     await handleAdminBomb(interaction);
     return;
@@ -182,7 +221,7 @@ async function handleLygisBg(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   if (remove) {
-    const removed = clearLygisBackground(targetUser.id);
+    const removed = clearLygisBackground(interaction.guildId, targetUser.id);
     if (!removed) {
       await interaction.editReply({
         content: `**${targetUser.tag}** neturėjo custom fono.`,
@@ -198,7 +237,7 @@ async function handleLygisBg(interaction) {
   }
 
   if (!urlRaw?.trim()) {
-    const current = getLygisBackground(targetUser.id);
+    const current = getLygisBackground(interaction.guildId, targetUser.id);
     if (!current) {
       await interaction.editReply({
         content: `**${targetUser.tag}** neturi custom /lygis fono.\nNaudok \`url:\` su nuotraukos nuoroda.`,
@@ -224,7 +263,7 @@ async function handleLygisBg(interaction) {
     return;
   }
 
-  setLygisBackground(targetUser.id, validated.url, interaction.user.id);
+  setLygisBackground(interaction.guildId, targetUser.id, validated.url, interaction.user.id);
   logInfo(
     'admin',
     `**${interaction.user.tag}** nustatė /lygis foną → **${targetUser.tag}**\n${validated.url}`,
@@ -242,7 +281,7 @@ async function handleLiveCheck(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    const result = await handleAdminLiveCheck(interaction.client);
+    const result = await handleAdminLiveCheck(interaction.client, interaction.guildId);
     if (!result.ok) {
       await interaction.editReply({
         content: result.error || 'RSS patikra nepavyko.',
@@ -281,7 +320,7 @@ async function handleTestLive(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    const result = await handleAdminTestLive(interaction.client);
+    const result = await handleAdminTestLive(interaction.client, interaction.guildId);
     if (!result.ok) {
       await interaction.editReply({
         content: result.error || 'Testinis skelbimas nepavyko.',

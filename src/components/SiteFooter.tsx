@@ -29,24 +29,30 @@ export default function SiteFooter() {
 
         <div className="site-footer__col">
           <p className="site-footer__heading">Pasikalbėkime</p>
-          <div className="site-footer__social-icons">
-            {CONTACTS.discord ? (
-              <a href={CONTACTS.discord} target="_blank" rel="noreferrer" aria-label="Discord">
-                <img src={socialDiscord} alt="" width={26} height={19} />
+          <ul className="site-footer__contacts">
+            <li>
+              <a href={`mailto:${CONTACTS.email}`}>
+                <img src={socialMail} alt="" width={20} height={15} />
+                {CONTACTS.email}
               </a>
+            </li>
+            {CONTACTS.discord ? (
+              <li>
+                <a href={CONTACTS.discord} target="_blank" rel="noreferrer">
+                  <img src={socialDiscord} alt="" width={20} height={15} />
+                  Discord
+                </a>
+              </li>
             ) : null}
             {CONTACTS.whatsapp ? (
-              <a href={CONTACTS.whatsapp} target="_blank" rel="noreferrer" aria-label="WhatsApp">
-                <img src={whatsappIcon} alt="" width={24} height={24} />
-              </a>
+              <li>
+                <a href={CONTACTS.whatsapp} target="_blank" rel="noreferrer">
+                  <img src={whatsappIcon} alt="" width={20} height={20} />
+                  WhatsApp
+                </a>
+              </li>
             ) : null}
-            <a href={`mailto:${CONTACTS.email}`} aria-label="El. paštas">
-              <img src={socialMail} alt="" width={24} height={18} />
-            </a>
-          </div>
-          <a className="site-footer__email" href={`mailto:${CONTACTS.email}`}>
-            {CONTACTS.email}
-          </a>
+          </ul>
         </div>
       </div>
 

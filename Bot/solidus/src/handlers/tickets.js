@@ -1,7 +1,18 @@
-import { closeTicket, findOpenTicketByChannel, logTicketMessage, openTicket } from '../services/tickets.js';
+import {
+  TICKET_OPEN_PREFIX,
+  closeTicket,
+  findOpenTicketByChannel,
+  logTicketMessage,
+  openTicket,
+} from '../services/tickets.js';
 
 export function registerTickets(client) {
   client.on('interactionCreate', async (interaction) => {
+    if (interaction.isButton() && interaction.customId.startsWith(TICKET_OPEN_PREFIX)) {
+      await openTicket(interaction, interaction.customId.slice(TICKET_OPEN_PREFIX.length));
+      return;
+    }
+    // Panels posted before the switch to buttons still use the select menu.
     if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_category') {
       await openTicket(interaction, interaction.values[0]);
       return;

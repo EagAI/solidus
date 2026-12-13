@@ -1,5 +1,5 @@
 import { ChannelType } from 'discord.js';
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 import { HUB_CHANNEL_NAME } from '../constants.js';
 import {
   getVoiceHubChannelId,
@@ -20,13 +20,14 @@ async function ensureHubUserLimit(hub) {
 }
 
 /**
- * @param {import('discord.js').Client} client
+ * @param {import('discord.js').Guild} guild
  */
-export async function ensureVoiceHub(client) {
-  if (!config.voiceEnabled) return;
+export async function ensureVoiceHub(guild) {
+  const voice = loadModules(guild.id).voice;
+  if (!voice.enabled) return;
+  const categoryId = voice.categoryId || null;
 
-  const guild = await client.guilds.fetch(config.guildId);
-  const storedId = getVoiceHubChannelId();
+  const storedId = getVoiceHubChannelId(guild.id);
 
   if (storedId) {
     const existing =
@@ -43,10 +44,10 @@ export async function ensureVoiceHub(client) {
     (c) =>
       c.type === ChannelType.GuildVoice &&
       c.name === HUB_CHANNEL_NAME &&
-      (config.voiceCategoryId ? c.parentId === config.voiceCategoryId : true),
+      (categoryId ? c.parentId === categoryId : true),
   );
   if (discovered) {
-    setVoiceHubChannelId(discovered.id);
+    setVoiceHubChannelId(guild.id, discovered.id);
     await ensureHubUserLimit(discovered);
     logConsole('voice', `Rastas esamas centras <#${discovered.id}>.`);
     return;
@@ -54,25 +55,26 @@ export async function ensureVoiceHub(client) {
 
   const permissionOverwrites = await getCategoryPermissionOverwrites(
     guild,
-    config.voiceCategoryId,
+    categoryId,
   );
 
   const hub = await guild.channels.create({
     name: HUB_CHANNEL_NAME,
     type: ChannelType.GuildVoice,
-    parent: config.voiceCategoryId || null,
+    parent: categoryId,
     userLimit: HUB_USER_LIMIT,
     permissionOverwrites,
     reason: 'Balso kanalų prisijungimo centras',
   });
 
-  setVoiceHubChannelId(hub.id);
+  setVoiceHubChannelId(guild.id, hub.id);
   logConsole('voice', `Prisijungimo centras sukurtas <#${hub.id}>.`);
 }
 
 /**
+ * @param {string} guildId
  * @returns {string | null}
  */
-export function getHubChannelId() {
-  return getVoiceHubChannelId();
+export function getHubChannelId(guildId) {
+  return getVoiceHubChannelId(guildId);
 }

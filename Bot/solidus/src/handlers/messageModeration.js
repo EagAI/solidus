@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 import { isModerator } from '../utils/modCheck.js';
 import { hasActiveLinkException } from '../utils/state.js';
 import { findDiscordInviteLinks } from '../utils/inviteDetect.js';
@@ -33,7 +33,7 @@ export function registerMessageModeration(client) {
  * @param {import('discord.js').Message} message
  */
 async function onMessageModeration(client, message) {
-  if (!message.guild || message.guild.id !== config.guildId) return;
+  if (!message.guild) return;
   if (message.author.bot || message.system) return;
 
   let isMod = false;
@@ -53,8 +53,9 @@ async function onMessageModeration(client, message) {
   }
 
   if (
+    loadModules(message.guild.id).moderation.antiInvite &&
     findDiscordInviteLinks(message.content).length &&
-    !hasActiveLinkException(message.author.id)
+    !hasActiveLinkException(message.guild.id, message.author.id)
   ) {
     await handleAntiInvite(client, message);
     return;

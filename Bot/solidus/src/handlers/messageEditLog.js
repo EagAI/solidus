@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 import { getCachedMessage } from '../utils/messageContentCache.js';
 import {
   buildMessageUrl,
@@ -12,7 +12,7 @@ import { logEmbed, logError } from '../utils/logger.js';
  */
 export function registerMessageEditLog(client) {
   client.on('messageUpdate', async (oldMessage, newMessage) => {
-    if (!newMessage.guild || newMessage.guild.id !== config.guildId) return;
+    if (!newMessage.guild || !loadModules(newMessage.guild.id).messageLogs.enabled) return;
     if (newMessage.author?.bot || newMessage.system || newMessage.webhookId) return;
 
     const cached = getCachedMessage(newMessage.id);
@@ -33,6 +33,7 @@ export function registerMessageEditLog(client) {
       const jump = url ? `[Eiti į žinutę](${url})` : '—';
 
       await logEmbed({
+        guild: newMessage.guild,
         title: 'Žinutė redaguota',
         description: jump,
         color: 0x7289da,

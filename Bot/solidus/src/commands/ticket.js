@@ -9,7 +9,7 @@ export const ticketCommand = new SlashCommandBuilder()
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels);
 
 export async function executeTicket(interaction) {
-  if (!loadModules().tickets.enabled) {
+  if (!loadModules(interaction.guildId).tickets.enabled) {
     await interaction.reply({
       content: 'Tiketai išjungti panelėje.',
       flags: MessageFlags.Ephemeral,
@@ -28,6 +28,6 @@ export async function executeTicket(interaction) {
     return;
   }
 
-  await interaction.channel.send(ticketPanelPayload());
+  await interaction.channel.send(ticketPanelPayload(interaction.guildId));
   await interaction.reply({ content: 'Tiketų skydelis išsiųstas.', flags: MessageFlags.Ephemeral });
 }

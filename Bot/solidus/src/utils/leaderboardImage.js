@@ -63,7 +63,7 @@ async function resolveEntries(guild, client, rows) {
  * @param {{ userId: string, xp: number, level?: number, displayName?: string, avatarUrl?: string }[]} [rows]
  */
 export async function buildLeaderboardImage(guild, client, rows = []) {
-  const accent = loadModules().leaderboard.accent || ORANGE.accent;
+  const accent = loadModules(guild.id).leaderboard.accent || ORANGE.accent;
   const height =
     rows.length === 0 ? 320 : PAD * 2 + HEADER_H + ROW_H * rows.length + FOOT;
 

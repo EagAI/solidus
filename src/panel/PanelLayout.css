@@ -349,7 +349,8 @@ html.panel-theme-bw *::-webkit-scrollbar-corner {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: 18px;
   letter-spacing: 1px;
   text-transform: uppercase;
@@ -567,7 +568,7 @@ html.panel-theme-bw *::-webkit-scrollbar-corner {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
   font-size: 11px;
   color: #fff;
   background: linear-gradient(135deg, #6b4eff, #b849ff);
@@ -702,15 +703,78 @@ html.panel-theme-bw *::-webkit-scrollbar-corner {
 }
 
 .panel__mascot {
-  width: 100%;
-  max-width: 180px;
-  margin: 4px auto 18px;
+  display: block;
+  width: 88px;
+  height: auto;
+  margin: 0 auto 12px;
   filter: var(--panel-mascot-shadow);
 }
 
-.panel__mascot img {
-  width: 100%;
-  height: auto;
+/* Active server: the sidebar's anchor, links back to the server list. */
+.panel__guild {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: var(--panel-surface);
+  border: 1px solid var(--panel-line);
+  color: var(--panel-text);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.panel__guild:hover {
+  border-color: var(--panel-line-strong);
+}
+
+.panel__guild-icon {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #6b4eff, #b849ff);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.panel__guild-meta {
+  display: grid;
+  min-width: 0;
+}
+
+.panel__guild-meta strong {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel__guild-meta span {
+  font-size: 12px;
+  color: var(--panel-muted-3);
+}
+
+.panel__nav-soon {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.panel__nav-soon li {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-line);
+  color: var(--panel-muted-4);
 }
 
 .panel__nav-group {
@@ -718,8 +782,10 @@ html.panel-theme-bw *::-webkit-scrollbar-corner {
 }
 
 .panel__nav-label {
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
   letter-spacing: 1.2px;
   color: var(--panel-muted-4);
   padding: 0 10px 8px;
@@ -780,17 +846,6 @@ html.panel-theme-bw *::-webkit-scrollbar-corner {
   border-color: var(--panel-active-border);
 }
 
-.panel__nav-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--panel-badge-bg);
-  color: var(--panel-badge-text);
-}
-
 .panel__sidebar-footer {
   margin-top: auto;
   padding-top: 12px;
@@ -803,7 +858,7 @@ html.panel-theme-bw *::-webkit-scrollbar-corner {
   border-radius: 12px;
   border: 1px solid var(--panel-line);
   background: var(--panel-surface);
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--panel-text);
 }

@@ -1,9 +1,4 @@
-import { Link } from "react-router-dom";
-import {
-  UPDATES,
-  UPDATE_TAG_LABEL,
-  type UpdateTag,
-} from "../data/updates";
+import { UPDATES, UPDATE_TAG_LABEL, type UpdateItem, type UpdateTag } from "../data/updates";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
 import "./UpdatesPage.css";
@@ -16,66 +11,67 @@ function formatDate(date: string) {
   });
 }
 
-function tagClass(tag: UpdateTag) {
-  return `updates__tag updates__tag--${tag}`;
+function Tag({ tag }: { tag: UpdateTag }) {
+  return <span className={`updates__tag updates__tag--${tag}`}>{UPDATE_TAG_LABEL[tag]}</span>;
+}
+
+function Changes({ item }: { item: UpdateItem }) {
+  return (
+    <ul className="updates__changes">
+      {item.changes.map((change) => (
+        <li key={change}>{change}</li>
+      ))}
+    </ul>
+  );
 }
 
 export default function UpdatesPage() {
+  const [latest, ...older] = UPDATES;
+
   return (
     <div className="updates">
       <SiteHeader />
 
-      <div className="updates__hero">
-        <p className="updates__eyebrow">Atnaujinimai</p>
-        <h1>Kas naujo Solidus?</h1>
-        <p className="updates__lead">
-          Solidus botas ir valdymo panelė auga po truputį nuo 2026 m. birželio.
-          Čia — kiekviena versija ir kas joje pasikeitė.
-        </p>
-        <div className="updates__hero-actions">
-          <Link to="/dokumentacija" className="site-btn site-btn--gradient">
-            Dokumentacija
-          </Link>
-          <Link to="/uptime" className="site-btn site-btn--outline">
-            Sistemos statusas
-          </Link>
-        </div>
-      </div>
+      <main className="updates__shell">
+        <header className="updates__hero">
+          <p className="updates__kicker">Atnaujinimai</p>
+          <h1>Kas naujo Solidus</h1>
+          <p className="updates__lead">
+            Botas ir valdymo panelė auga po truputį nuo 2026 m. birželio. Čia — kiekviena
+            versija ir kas joje pasikeitė.
+          </p>
+        </header>
 
-      <div className="updates__shell">
-        <ol className="updates__timeline">
-          {UPDATES.map((item, index) => (
-            <li key={item.id} className="updates__item" id={`v-${item.version}`}>
-              <div className="updates__rail" aria-hidden="true">
-                <span className="updates__dot" />
-                {index < UPDATES.length - 1 ? (
-                  <span className="updates__line" />
-                ) : null}
+        <article className="updates__latest" id={`v-${latest.version}`}>
+          <div className="updates__latest-meta">
+            <span className="updates__badge">Naujausia</span>
+            <span className="updates__version">v{latest.version}</span>
+            <time dateTime={latest.date}>{formatDate(latest.date)}</time>
+            <Tag tag={latest.tag} />
+          </div>
+          <h2>{latest.title}</h2>
+          <p className="updates__summary">{latest.summary}</p>
+          <Changes item={latest} />
+        </article>
+
+        <h2 className="updates__section-title">Ankstesnės versijos</h2>
+        <ol className="updates__list">
+          {older.map((item) => (
+            <li key={item.id} className="updates__row" id={`v-${item.version}`}>
+              <div className="updates__row-meta">
+                <span className="updates__version">v{item.version}</span>
+                <time dateTime={item.date}>{formatDate(item.date)}</time>
+                <Tag tag={item.tag} />
               </div>
-
-              <article className="updates__card">
-                <header className="updates__card-head">
-                  <div className="updates__meta">
-                    <time dateTime={item.date}>{formatDate(item.date)}</time>
-                    <span className="updates__version">v{item.version}</span>
-                    <span className={tagClass(item.tag)}>
-                      {UPDATE_TAG_LABEL[item.tag]}
-                    </span>
-                  </div>
-                  <h2>{item.title}</h2>
-                  <p className="updates__summary">{item.summary}</p>
-                </header>
-
-                <ul className="updates__changes">
-                  {item.changes.map((change) => (
-                    <li key={change}>{change}</li>
-                  ))}
-                </ul>
-              </article>
+              <div className="updates__row-body">
+                <h3>{item.title}</h3>
+                <p className="updates__summary">{item.summary}</p>
+                <Changes item={item} />
+              </div>
             </li>
           ))}
         </ol>
-      </div>
+      </main>
 
       <SiteFooter />
     </div>

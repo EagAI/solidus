@@ -6,10 +6,12 @@ export type NavItem = {
 
 /** Primary site navigation */
 export const SITE_NAV: NavItem[] = [
-  { label: "PAGRINDINIS", to: "/", end: true },
-  { label: "ATNAUJINIMAI", to: "/atnaujinimai" },
-  { label: "KOMANDA", to: "/komanda" },
-  { label: "PAGALBA", to: "/pagalba" },
+  { label: "Pagrindinis", to: "/", end: true },
+  { label: "Atrask serverius", to: "/serveriai" },
+  { label: "Atnaujinimai", to: "/atnaujinimai" },
+  { label: "Dokumentacija", to: "/dokumentacija" },
+  { label: "DUK", to: "/duk" },
+  { label: "Statusas", to: "/uptime" },
 ];
 
 export type FooterGroup = { title: string; links: NavItem[] };
@@ -21,25 +23,26 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     links: [
       { label: "Funkcijos", to: "/#funkcijos" },
       { label: "Valdymo panelė", to: "/panel" },
+      { label: "Atrask serverius", to: "/serveriai" },
       { label: "Atnaujinimai", to: "/atnaujinimai" },
-      { label: "Komanda", to: "/komanda" },
     ],
   },
   {
     title: "Pagalba",
     links: [
       { label: "Dokumentacija", to: "/dokumentacija" },
+      { label: "DUK", to: "/duk" },
       { label: "Sistemos statusas", to: "/uptime" },
-      { label: "DUK", to: "/pagalba#duk" },
-      { label: "Pranešti apie klaidą", to: "/pagalba#pranesimas" },
+      { label: "Kontaktai", to: "/kontaktai" },
+      { label: "Pranešti apie klaidą", to: "/kontaktai#pranesimas" },
     ],
   },
   {
     title: "Teisinė info",
     links: [
       { label: "Naudojimo sąlygos", to: "/salygos" },
-      { label: "Privatumo politika", to: "/pagalba#privatumas" },
-      { label: "Slapukų politika", to: "/pagalba#slapukai" },
+      { label: "Privatumo politika", to: "/salygos#privatumas" },
+      { label: "Slapukų politika", to: "/salygos#slapukai" },
     ],
   },
 ];
@@ -49,7 +52,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
  * (footer + Pagalba page) instead of showing a dead link.
  */
 export const CONTACTS = {
-  discord: "",
+  discord: "https://discord.gg/4KmNS2vCAB",
   whatsapp: "",
   email: "support@solidus.bot",
 } as const;

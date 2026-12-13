@@ -1,22 +1,5 @@
-import { useEffect, useRef, type CSSProperties } from "react";
-import { solidusWordmark, robotNoEyes, subtleWaveMp4, subtleWaveWebm } from "../assets";
-
-/**
- * Letter slices of solidus-uzrasas.png (1199px wide), cut halfway between
- * glyphs so each letter can drift independently. Values are % of width.
- */
-const LETTER_CUTS = [0, 13.5, 30.2, 45.9, 53.5, 70.1, 86.5, 100];
-
-const LETTERS = LETTER_CUTS.slice(0, -1).map((left, i) => {
-  const right = LETTER_CUTS[i + 1];
-  const center = (left + right) / 2;
-  return {
-    left,
-    right,
-    /** -1 (far left) … 1 (far right) */
-    k: (center - 50) / 50,
-  };
-});
+import { useEffect, useRef } from "react";
+import { robotNoEyes, subtleWaveMp4, subtleWaveWebm } from "../assets";
 
 type Particle = {
   x: number;
@@ -315,25 +298,6 @@ export default function HeroScene() {
         <source src={subtleWaveWebm} type="video/webm" />
         <source src={subtleWaveMp4} type="video/mp4" />
       </video>
-
-      <div className="hero__wordmark">
-        {LETTERS.map((l, i) => (
-          <img
-            key={i}
-            className="hero__letter"
-            src={solidusWordmark}
-            alt=""
-            style={
-              {
-                "--k": l.k.toFixed(3),
-                "--ak": Math.abs(l.k).toFixed(3),
-                "--i": i,
-                clipPath: `inset(-20% ${100 - l.right}% -20% ${l.left}%)`,
-              } as CSSProperties
-            }
-          />
-        ))}
-      </div>
 
       <div className="hero__robot">
         <div className="hero__robot-art" ref={artRef}>

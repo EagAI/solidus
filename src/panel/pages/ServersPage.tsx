@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { discordIcon, robot } from "../../assets";
 import { GUILD_KEY } from "../data/modules";
@@ -63,40 +63,11 @@ function GuildCard({
   );
 }
 
-function Section({
-  title,
-  hint,
-  guilds,
-  ...handlers
-}: {
-  title: string;
-  hint: string;
-  guilds: PanelGuild[];
-  onManage: (g: PanelGuild) => void;
-  onInvite: (g: PanelGuild) => void;
-}) {
-  if (!guilds.length) return null;
-  return (
-    <section className="servers__section">
-      <header>
-        <h2>
-          {title} <span>{guilds.length}</span>
-        </h2>
-        <p>{hint}</p>
-      </header>
-      <div className="servers__grid">
-        {guilds.map((g) => (
-          <GuildCard key={g.id} guild={g} {...handlers} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function ServersPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { session, refresh } = usePanelSession();
+  const [query, setQuery] = useState("");
   const loginFailed = params.get("login") === "failed";
 
   // After the invite tab is closed, pick up the newly joined server.
@@ -169,9 +140,13 @@ export default function ServersPage() {
   }
 
   const { user, guilds } = session;
-  const managed = guilds.filter((g) => g.canManage && g.botIn);
-  const invitable = guilds.filter((g) => g.canManage && !g.botIn);
-  const others = guilds.filter((g) => !g.canManage);
+  const q = query.trim().toLowerCase();
+  // Manageable first (bot already in before bot missing), then everyone else; names A–Z inside.
+  const rank = (g: PanelGuild) => (g.canManage ? (g.botIn ? 0 : 1) : 2);
+  const list = guilds
+    .filter((g) => !q || g.name.toLowerCase().includes(q))
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "lt"));
+  const manageable = guilds.some((g) => g.canManage);
 
   return (
     <div className="servers">
@@ -192,34 +167,31 @@ export default function ServersPage() {
         </button>
       </header>
 
-      {!managed.length && !invitable.length ? (
+      {!manageable ? (
         <p className="servers__empty">
-          Neturi serverio, kuriame būtum savininkas ar turėtum „Manage Server“ teisę.
+          Neturi serverio, kuriame turėtum „Administrator“ ar „Manage Server“ teisę.
           Susikurk serverį Discord'e ir paspausk „Atnaujinti sąrašą“.
         </p>
       ) : null}
 
-      <Section
-        title="Valdomi serveriai"
-        hint="Solidus jau čia – gali keisti nustatymus."
-        guilds={managed}
-        onManage={manage}
-        onInvite={invite}
+      <input
+        type="search"
+        className="panel-input servers__search"
+        placeholder={`Ieškoti tarp ${guilds.length} serverių`}
+        aria-label="Ieškoti serverio"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
       />
-      <Section
-        title="Pakviesk Solidus"
-        hint="Tu čia administratorius, bet boto dar nėra."
-        guilds={invitable}
-        onManage={manage}
-        onInvite={invite}
-      />
-      <Section
-        title="Kiti serveriai"
-        hint="Čia esi narys – valdyti gali tik administratoriai."
-        guilds={others}
-        onManage={manage}
-        onInvite={invite}
-      />
+
+      {list.length ? (
+        <div className="servers__grid">
+          {list.map((g) => (
+            <GuildCard key={g.id} guild={g} onManage={manage} onInvite={invite} />
+          ))}
+        </div>
+      ) : (
+        <p className="servers__empty">Serverių pagal „{query.trim()}“ nerasta.</p>
+      )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { config } from '../config.js';
-import { logConsole, logError } from '../utils/logger.js';
+import { logError } from '../utils/logger.js';
 import { registerVerify, ensureVerifyMessage } from './verify.js';
 import { registerMemberJoin } from './memberJoin.js';
 import { registerMemberLeave } from './memberLeave.js';
@@ -14,6 +13,7 @@ import { ensureVoiceHub } from '../services/voiceHub.js';
 import { registerGiveaway } from './giveaway.js';
 import { registerParukom } from './parukom.js';
 import { registerTickets } from './tickets.js';
+import { registerRolePanels } from './rolePanels.js';
 import { registerCommandInteractions, registerSlashCommands } from '../commands/register.js';
 import { restoreActiveGiveawayTimers } from '../services/giveaway.js';
 import { restoreActiveParukomTimers } from '../services/parukom.js';
@@ -26,6 +26,7 @@ export function registerHandlers(client) {
   // New server invited from the panel → slash commands appear right away.
   client.on('guildCreate', (guild) => {
     registerSlashCommands(client, guild.id).catch((e) => logError('commands', guild.id, e));
+    setupGuild(guild);
   });
 
   registerVerify(client);
@@ -42,6 +43,7 @@ export function registerHandlers(client) {
   registerGiveaway(client);
   registerParukom(client);
   registerTickets(client);
+  registerRolePanels(client);
   registerCommandInteractions(client);
 }
 
@@ -51,19 +53,21 @@ export function registerHandlers(client) {
 export async function runAfterReady(client) {
   await safe('commands', () => registerSlashCommands(client));
 
-  // Legacy single-server features need GUILD_ID + their channel IDs in .env.
-  if (!config.guildId) {
-    logConsole('startup', 'GUILD_ID nenustatytas – vieno serverio funkcijos (verify, voice hub, YouTube) išjungtos.');
-    return;
-  }
-  if (config.verifyChannelId) await safe('verify', () => ensureVerifyMessage(client));
-  await safe('voice', () => ensureVoiceHub(client));
-  if (config.youtubeChannelId && config.youtubeAnnounceChannelId) {
-    await safe('youtube', () => startYoutubeRssPoll(client));
-  }
+  for (const guild of client.guilds.cache.values()) await setupGuild(guild);
+  await safe('youtube', () => startYoutubeRssPoll(client));
   await safe('giveaway', () => restoreActiveGiveawayTimers(client));
   await safe('parukom', () => restoreActiveParukomTimers(client));
   await safe('presence', () => updateMemberPresence(client));
+}
+
+/**
+ * Posts/finds the things a server's settings need (verify message, voice hub).
+ * Runs at startup, when the bot joins a server and after the panel saves settings.
+ * @param {import('discord.js').Guild} guild
+ */
+export async function setupGuild(guild) {
+  await safe(`verify ${guild.id}`, () => ensureVerifyMessage(guild));
+  await safe(`voice ${guild.id}`, () => ensureVoiceHub(guild));
 }
 
 /** One failing feature must not stop the rest of startup. */

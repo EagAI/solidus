@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import "./TicketsHistory.css";
 import { guildHeaders } from "../data/modules";
+import { panelFetch } from "../data/api";
 
 type TicketRow = {
   id: number;
   openerName: string;
+  claimedByName: string;
   category: string;
   status: string;
   openedAt: number;
@@ -36,6 +38,23 @@ export default function TicketsHistory() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function act(id: number, action: "claim" | "close") {
+    if (action === "close" && !window.confirm("Uždaryti tiketą? Discord kanalas bus ištrintas, pokalbis liks čia.")) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await panelFetch(`/api/tickets/${id}/${action}`, { method: "POST" });
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+      setReload((n) => n + 1);
+    }
+  }
 
   useEffect(() => {
     let cancel = false;
@@ -62,7 +81,7 @@ export default function TicketsHistory() {
     return () => {
       cancel = true;
     };
-  }, [status]);
+  }, [status, reload]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -84,7 +103,7 @@ export default function TicketsHistory() {
     return () => {
       cancel = true;
     };
-  }, [selectedId]);
+  }, [selectedId, reload]);
 
   const selected = tickets.find((row) => row.id === selectedId) ?? null;
 
@@ -127,6 +146,7 @@ export default function TicketsHistory() {
             </strong>
             <span>
               {ticket.category || "Bendra"} · {ticket.status === "open" ? "Atidarytas" : "Uždarytas"}
+              {ticket.claimedByName ? ` · perėmė ${ticket.claimedByName}` : ""}
             </span>
           </button>
         ))}
@@ -139,15 +159,45 @@ export default function TicketsHistory() {
               <div>
                 <strong>ticket-{String(selected.id).padStart(4, "0")}</strong>
                 <span>
-                  {selected.category || "Bendra"} · {formatTime(selected.openedAt)}
+                  {selected.openerName || "Narys"} · {selected.category || "Bendra"} ·{" "}
+                  {formatTime(selected.openedAt)}
+                  {selected.closedAt ? ` – ${formatTime(selected.closedAt)}` : ""}
+                  {selected.claimedByName ? ` · perėmė ${selected.claimedByName}` : ""}
                 </span>
               </div>
-              {selected.url ? (
-                <a href={selected.url} target="_blank" rel="noreferrer">
-                  Discord
-                </a>
-              ) : null}
+              <div className="discord-log__actions">
+                {selected.status === "open" && selected.url ? (
+                  <a href={selected.url} target="_blank" rel="noreferrer">
+                    Atidaryti Discord'e
+                  </a>
+                ) : null}
+                {selected.status === "open" ? (
+                  <>
+                    <button
+                      type="button"
+                      className="panel-btn panel-btn--ghost"
+                      disabled={busy}
+                      onClick={() => act(selected.id, "claim")}
+                    >
+                      Perimti
+                    </button>
+                    <button
+                      type="button"
+                      className="panel-btn panel-btn--danger"
+                      disabled={busy}
+                      onClick={() => act(selected.id, "close")}
+                    >
+                      Uždaryti
+                    </button>
+                  </>
+                ) : null}
+              </div>
             </div>
+            {actionError ? (
+              <p className="ticket-history__empty" role="alert">
+                {actionError}
+              </p>
+            ) : null}
             <div className="discord-log__chat">
               {messages.length === 0 ? (
                 <p className="ticket-history__empty">Šiame tikete žinučių nėra.</p>

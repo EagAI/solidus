@@ -46,7 +46,7 @@ export default function AutorolePage() {
               className="panel-input"
               value={autorole.roleId}
               disabled={!autorole.enabled}
-              placeholder="Tuščia = NARYS_ROLE_ID iš .env"
+              placeholder="Rolės ID"
               onChange={(e) => patch({ roleId: e.target.value.trim() })}
             />
           </div>

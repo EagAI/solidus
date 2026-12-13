@@ -15,7 +15,8 @@ import {
   VERIFY_BULLET_EMOJI_ID,
   VERIFY_BULLET_EMOJI_NAME,
 } from '../constants.js';
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
+import { guildChannel } from '../utils/guildChannel.js';
 import {
   getGiveaway,
   loadGiveawayData,
@@ -311,9 +312,10 @@ export function restoreActiveGiveawayTimers(client) {
  *   winnerCount: number,
  *   endsAt: number,
  * }} input
+ * @param {import('discord.js').Guild} guild
  */
-export async function createGiveaway(client, host, input) {
-  const channel = await client.channels.fetch(config.giveawayChannelId);
+export async function createGiveaway(client, host, input, guild) {
+  const channel = await guildChannel(guild, loadModules(guild.id).giveaway.channelId);
   if (!channel?.isTextBased()) {
     throw new Error('Giveaway kanalas nerastas arba ne tekstinis.');
   }

@@ -1,5 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
+import { guildChannel } from './guildChannel.js';
 import { EMBED_COLOR } from '../constants.js';
 
 /** @type {import('discord.js').Client | null} */
@@ -145,8 +147,9 @@ export function logError(tag, message, err) {
  * @param {import('discord.js').APIEmbedField[]} [opts.fields]
  * @param {number} [opts.color]
  * @param {string} [opts.image]
+ * @param {import('discord.js').Guild} [opts.guild] Send to this server's message-log channel instead of the bot log.
  */
-export async function logEmbed({ title, description, fields = [], color = EMBED_COLOR, image }) {
+export async function logEmbed({ title, description, fields = [], color = EMBED_COLOR, image, guild }) {
   const line = description ? `${title} — ${description}` : title;
   console.log(`[log] ${line}`);
 
@@ -156,5 +159,11 @@ export async function logEmbed({ title, description, fields = [], color = EMBED_
   if (description) embed.setDescription(description.slice(0, 4096));
   if (fields.length) embed.addFields(fields);
   if (image) embed.setImage(image);
-  await postLog({ embeds: [embed] });
+  if (!guild) {
+    await postLog({ embeds: [embed] });
+    return;
+  }
+  const { enabled, channelId } = loadModules(guild.id).messageLogs;
+  const ch = enabled ? await guildChannel(guild, channelId) : null;
+  if (ch?.isTextBased()) await ch.send({ embeds: [embed] });
 }

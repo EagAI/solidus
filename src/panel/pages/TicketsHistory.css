@@ -22,7 +22,7 @@
   border: 1px solid var(--panel-line);
   background: var(--panel-surface);
   color: var(--panel-text);
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
 }
 
@@ -137,4 +137,46 @@
     grid-template-columns: 280px 1fr;
     align-items: start;
   }
+}
+
+.discord-log__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.discord-log__actions .panel-btn {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.ticket-settings__hint {
+  font-size: 13px;
+  color: var(--panel-muted);
+  margin-bottom: 12px;
+}
+
+.ticket-settings__roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ticket-settings__roles button {
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-surface);
+  color: var(--panel-nav);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ticket-settings__roles button.is-on {
+  background: var(--panel-active);
+  border-color: var(--panel-active-border);
+  color: var(--panel-text);
 }

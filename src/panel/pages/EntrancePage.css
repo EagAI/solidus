@@ -20,7 +20,7 @@
 
 .entrance__choice p {
   margin-top: 10px;
-  font-family: "Anta", sans-serif;
+  font-family: var(--font-sans);
 }
 
 .entrance__banner,

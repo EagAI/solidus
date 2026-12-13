@@ -2,6 +2,8 @@ import { EmbedBuilder, AttachmentBuilder } from 'discord.js';
 import { ocrImage } from '../antiscam/ocrImage.js';
 import { scoreText } from '../antiscam/scoreText.js';
 import { config } from '../config.js';
+import { idList, loadModules } from '../modules/settings.js';
+import { guildChannel } from '../utils/guildChannel.js';
 import { isModerator } from '../utils/modCheck.js';
 import { buildScamLogRow } from './scamLogButtons.js';
 import { logError, logInfo, logWarn } from '../utils/logger.js';
@@ -72,12 +74,14 @@ async function deleteScamMessage(message) {
  * @returns {Promise<boolean>} true jei apdorota (hit)
  */
 export async function handleAntiScam(message) {
-  if (!config.scamScanEnabled) return false;
-  if (!message.guild || message.guild.id !== config.guildId) return false;
+  if (!message.guild) return false;
+  const moderation = loadModules(message.guild.id).moderation;
+  if (!moderation.antiScam) return false;
   if (message.author.bot || message.system) return false;
   if (message.webhookId) return false;
 
-  if (config.scamScanChannelIds && !config.scamScanChannelIds.includes(message.channelId)) {
+  const scanChannelIds = idList(moderation.scamChannelIds);
+  if (scanChannelIds.length && !scanChannelIds.includes(message.channelId)) {
     return false;
   }
 
@@ -136,7 +140,7 @@ export async function handleAntiScam(message) {
     ? [...allReasons].map((r) => `• ${r}`).join('\n')
     : '• Įtartina';
 
-  const logCh = await message.client.channels.fetch(config.adminActionsChannelId);
+  const logCh = await guildChannel(message.guild, moderation.adminChannelId);
   if (!logCh?.isTextBased()) {
     logError('antiscam', 'Admin kanalas nerastas.');
   }

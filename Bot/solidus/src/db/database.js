@@ -17,20 +17,25 @@ CREATE TABLE IF NOT EXISTS bot_settings (
 );
 
 CREATE TABLE IF NOT EXISTS xp_users (
-  user_id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL DEFAULT '',
+  user_id TEXT NOT NULL,
   xp INTEGER NOT NULL DEFAULT 0,
   level INTEGER NOT NULL DEFAULT 0,
   last_xp_time INTEGER NOT NULL DEFAULT 0,
-  total_messages INTEGER NOT NULL DEFAULT 0
+  total_messages INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (guild_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS link_exceptions (
-  user_id TEXT PRIMARY KEY,
-  expires_at INTEGER NOT NULL
+  guild_id TEXT NOT NULL DEFAULT '',
+  user_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (guild_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS voice_channels (
   channel_id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL DEFAULT '',
   owner_id TEXT NOT NULL
 );
 
@@ -52,16 +57,19 @@ CREATE TABLE IF NOT EXISTS giveaways (
 CREATE INDEX IF NOT EXISTS idx_giveaways_message_id ON giveaways(message_id);
 
 CREATE TABLE IF NOT EXISTS role_memory (
-  user_id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL DEFAULT '',
+  user_id TEXT NOT NULL,
   role_ids TEXT NOT NULL,
-  saved_at INTEGER NOT NULL
+  saved_at INTEGER NOT NULL,
+  PRIMARY KEY (guild_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS youtube_announced_videos (
+  guild_id TEXT NOT NULL DEFAULT '',
   yt_channel_id TEXT NOT NULL,
   video_id TEXT NOT NULL,
   announced_at INTEGER NOT NULL,
-  PRIMARY KEY (yt_channel_id, video_id)
+  PRIMARY KEY (guild_id, yt_channel_id, video_id)
 );
 
 CREATE TABLE IF NOT EXISTS youtube_state (
@@ -70,10 +78,12 @@ CREATE TABLE IF NOT EXISTS youtube_state (
 );
 
 CREATE TABLE IF NOT EXISTS lygis_backgrounds (
-  user_id TEXT PRIMARY KEY,
+  guild_id TEXT NOT NULL DEFAULT '',
+  user_id TEXT NOT NULL,
   url TEXT NOT NULL,
   set_by TEXT NOT NULL,
-  set_at INTEGER NOT NULL
+  set_at INTEGER NOT NULL,
+  PRIMARY KEY (guild_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS parukom_sessions (
@@ -95,7 +105,32 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   category TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'open',
   opened_at INTEGER NOT NULL,
-  closed_at INTEGER
+  closed_at INTEGER,
+  claimed_by_id TEXT NOT NULL DEFAULT '',
+  claimed_by_name TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS mod_cases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  user_name TEXT NOT NULL DEFAULT '',
+  mod_id TEXT NOT NULL DEFAULT '',
+  mod_name TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  duration_ms INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS role_panels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  channel_id TEXT NOT NULL DEFAULT '',
+  message_id TEXT NOT NULL DEFAULT '',
+  roles TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS support_ticket_messages (
@@ -144,6 +179,19 @@ export function runSqlNoSave(sql, params = []) {
 export function runSql(sql, params = []) {
   runSqlNoSave(sql, params);
   saveDatabaseToDisk();
+}
+
+/**
+ * INSERT and return the new row id. Read the id before saving: export() resets last_insert_rowid.
+ * @param {string} sql
+ * @param {import('sql.js').BindParams} [params]
+ * @returns {number}
+ */
+export function insertSql(sql, params = []) {
+  runSqlNoSave(sql, params);
+  const id = Number(queryOne('SELECT last_insert_rowid() AS id')?.id);
+  saveDatabaseToDisk();
+  return id;
 }
 
 export function persistDatabase() {
@@ -227,6 +275,39 @@ export function setSetting(key, value) {
   saveDatabaseToDisk();
 }
 
+export const GUILD_KEYED_TABLES = [
+  'xp_users',
+  'link_exceptions',
+  'voice_channels',
+  'role_memory',
+  'youtube_announced_videos',
+  'lygis_backgrounds',
+];
+
+/** Tables from before multi-server support have no guild_id: move them aside so SCHEMA_SQL recreates them. */
+function renameTablesWithoutGuildId(database) {
+  const renamed = [];
+  for (const table of GUILD_KEYED_TABLES) {
+    const info = database.exec(`PRAGMA table_info(${table})`)[0];
+    if (!info) continue;
+    const cols = info.values.map((row) => String(row[1]));
+    if (cols.includes('guild_id')) continue;
+    database.run(`ALTER TABLE ${table} RENAME TO ${table}_old`);
+    renamed.push({ table, cols: cols.join(', ') });
+  }
+  return renamed;
+}
+
+/** CREATE TABLE IF NOT EXISTS never adds columns to an existing table. */
+function addMissingColumns(database, table, columns) {
+  const have = new Set(
+    (database.exec(`PRAGMA table_info(${table})`)[0]?.values ?? []).map((row) => String(row[1])),
+  );
+  for (const [name, type] of Object.entries(columns)) {
+    if (!have.has(name)) database.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
+}
+
 /**
  * @returns {Promise<import('sql.js').Database>}
  */
@@ -255,10 +336,23 @@ export async function initDatabase() {
   }
 
   db.run('PRAGMA foreign_keys = ON');
+  const legacy = renameTablesWithoutGuildId(db);
   db.exec(SCHEMA_SQL);
+  addMissingColumns(db, 'support_tickets', {
+    claimed_by_id: "TEXT NOT NULL DEFAULT ''",
+    claimed_by_name: "TEXT NOT NULL DEFAULT ''",
+  });
+  // Old single-server rows get guild_id '' and are assigned to GUILD_ID by migrateMultiGuild.
+  for (const { table, cols } of legacy) {
+    db.run(`INSERT INTO ${table} (${cols}) SELECT ${cols} FROM ${table}_old`);
+    db.run(`DROP TABLE ${table}_old`);
+  }
 
   const { migrateFromJsonIfNeeded } = await import('./migrateFromJson.js');
   migrateFromJsonIfNeeded(db);
+  const { migrateMultiGuild } = await import('./migrateMultiGuild.js');
+  migrateMultiGuild(db);
+  saveDatabaseToDisk();
 
   return db;
 }

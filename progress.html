@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Solidus — progresas</title>
+<style>
+  body { margin: 0; background: #010103; color: #e9e6ff; font: 15px/1.6 Inter, system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font: 700 40px/1.1 "Exo 2", sans-serif; margin: 0 0 6px; }
+  .meta { color: #8a85a8; margin: 0 0 40px; }
+  h2 { font: 700 22px "Exo 2", sans-serif; margin: 40px 0 12px; display: flex; gap: 10px; align-items: center; }
+  h2 span { font: 600 12px Inter, sans-serif; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+  .todo h2 span { color: #ffb86b; } .doing h2 span { color: #7ec8ff; } .done h2 span { color: #36d399; }
+  h3 { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #8a85a8; margin: 24px 0 8px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  li { padding: 10px 14px; border: 1px solid #241f45; border-radius: 12px; background: #0a0817; }
+  li small { color: #8a85a8; }
+  .done li { color: #b9b4d6; } .done li::before { content: "✓ "; color: #36d399; }
+  .todo li::before { content: "○ "; color: #ffb86b; }
+  .doing li::before { content: "◐ "; color: #7ec8ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Solidus — progresas</h1>
+  <p class="meta">Atnaujinta: <time id="updated">…</time></p>
+  <div id="root"></div>
+</main>
+<script>
+  // Data lives in progress.json (edited by the progress-keeper Haiku agent).
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const list = items => '<ul>' + items.map(i => `<li>${esc(i)}</li>`).join('') + '</ul>';
+  fetch('progress.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
+    document.getElementById('updated').textContent = d.updated;
+    document.getElementById('root').innerHTML =
+      `<section class="doing"><h2>Daroma dabar <span>vyksta</span></h2>${list(d.doing.length ? d.doing : ['Nieko'])}</section>` +
+      `<section class="todo"><h2>Reikia padaryti <span>laukia</span></h2>${d.todo.map(g => `<h3>${esc(g.group)}</h3>${list(g.items)}`).join('')}</section>` +
+      `<section class="done"><h2>Padaryta <span>baigta</span></h2>${d.done.map(g => `<h3>${esc(g.date)}</h3>${list(g.items)}`).join('')}</section>`;
+  }).catch(() => { document.getElementById('root').textContent = 'Nepavyko įkelti progress.json'; });
+</script>
+</body>
+</html>

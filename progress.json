@@ -1,0 +1,81 @@
+{
+  "updated": "2026-12-13",
+  "doing": [],
+  "todo": [
+    {
+      "group": "Išbandyti su tikru Discord",
+      "items": [
+        "Prieš pirmą paleidimą pasidaryti Bot/solidus/data/ atsarginę kopiją (migracija perrašo DB)",
+        "Discord prisijungimas panelėje ir serverių teisių žymėjimas",
+        "Botas keliuose serveriuose: originalus veikia kaip anksčiau, antras įjungia funkcijas per panelę",
+        "Tiketai: panelės siuntimas, kūrimas, perėmimas, uždarymas",
+        "Moderavimas: /admin warn, /admin bylos, /admin unwarn, bylos po ban/kick/timeout",
+        "Serverių katalogas (/serveriai) su tikrais serveriais",
+        "Rolių mygtukai: tikras Discord (tik automatinis testas su netikru serveriu)"
+      ]
+    },
+    {
+      "group": "Botas ir panelė",
+      "items": [
+        "Stripe remiamos vietos: 4,99 € / 7 d., 4 vietos (reikia Stripe paskyros ir viešo bot'o adreso)",
+        "Bot'o talpinimas (hostingas) ir viešas adresas, pvz. api.solidus.bot",
+        "Lygių rolės (LEVEL_ROLE_TIERS) ir taisyklių žinutė kol kas tik originalaus serverio",
+        "Bot'o techniniai logai iš visų serverių eina į vieną LOGS_CHANNEL_ID",
+        "Lyderių lentelė rodo ID vietoj vardo nariams, kurių botas neseniai nematė",
+        "„Netrukus“ panelės puslapiai: Filtrai, Juodasis sąrašas, Anti-raid, Logai, Valiuta, Parduotuvė, Apklausos, Balso kanalai, Komandos, Embed, Extras",
+        "Ištrynus panelę panelėje, Discord žinutė su mygtukais lieka (mygtukai atsako „nebėra panelėje“); galbūt trinti ir žinutę"
+      ]
+    },
+    {
+      "group": "Svetainė",
+      "items": [
+        "Patikrinti viršutinį meniu su 6 nuorodomis telefone",
+        "WhatsApp nuoroda (CONTACTS.whatsapp faile src/nav.ts), jei reikia",
+        "Išvalyti nenaudojamas senas mygtukų klases HomePage.css"
+      ]
+    },
+    {
+      "group": "Kita",
+      "items": ["Sukomitinti darbą į git (dabar niekas nesukomitinta)"]
+    }
+  ],
+  "done": [
+    {
+      "date": "2026-12-13",
+      "items": [
+        "Rolių mygtukai: botas siunčia žinutę su mygtuku kiekvienai rolei (iki 25); paspaudus rolė uždedama arba nuimama, atsakymas tik nariui; rolės aukščiau boto rolės ar integracijos atmetamos",
+        "Panelės puslapis „Rolės“ (/panel/roles): panelių kūrimas, redagavimas, „Siųsti į kanalą“ (atnaujina jau išsiųstą žinutę), šalinimas; „Rolės“ perkelta iš „Netrukus“ į „Bendruomenė“",
+        "Panel API /api/role-panels (sąrašas, kūrimas, redagavimas, šalinimas, siuntimas) su įvesties tikrinimu",
+        "Dokumentacija ir atnaujinimų įrašas 0.11.0 papildyti rolių mygtukais",
+        "Progreso sekiklis: skydelis šalia pokalbio (Claude Code mod'as) ir Haiku agentas progress-keeper",
+        "Moderavimo bylos: /admin warn, /admin bylos, /admin unwarn; ban/kick/timeout įrašomi į bylas",
+        "Panelės puslapis „Moderavimas“ su filtrais, paieška ir įspėjimų šalinimu",
+        "Pataisyta: nauji tiketai gaudavo numerį 0",
+        "Dokumentacija atnaujinta (panelė, moderavimas, tiketai, komandos); atnaujinimų įrašas 0.11.0",
+        "Panelės pertvarkymas: vienas serverių sąrašas su paieška, nauja išvaizda, tikri duomenys Apžvalgoje, Lygiuose, Giveaway; netikri puslapiai po „Netrukus“",
+        "Tiketų valdymas: nustatymai, „Siųsti tiketų panelę“, sąrašas su pokalbiu, perėmimas ir uždarymas"
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "items": [
+        "Botas veikia visuose serveriuose: nustatymai kiekvienam serveriui DB, keičiami panelėje",
+        "Serverių katalogas „Atrask serverius“ (/serveriai) su įjungimu panelėje",
+        "Atskiras DUK puslapis (/duk), įdėtas į meniu",
+        "„Pagalba“ → „Kontaktai“ (/kontaktai); privatumas ir slapukai perkelti į sąlygas; naujas sąlygų stilius",
+        "Footeryje kontaktai su ikonomis, Discord nuoroda",
+        "Pagrindinio puslapio tekstas „Sukurtas lietuviams. Visiems serverio poreikiams.“"
+      ]
+    },
+    {
+      "date": "Anksčiau",
+      "items": [
+        "Pagrindinio puslapio dizainas D (hero su banga ir robotu, eclipse CTA, footeris)",
+        "Naujas atnaujinimų, dokumentacijos ir statuso puslapių dizainas; „Statusas“ meniu",
+        "Robotas su mirksinčiomis, žymeklį sekančiomis akimis",
+        "Panelė su tikru Discord prisijungimu ir serverių sąrašu",
+        "Bot'o veikimo laiko sekimas ir /api/uptime"
+      ]
+    }
+  ]
+}

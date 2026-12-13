@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
 
 const CACHE_MAX = 5000;
 
@@ -35,7 +35,7 @@ function collectAttachments(message) {
  * @param {import('discord.js').Message} message
  */
 export function cacheMessageContent(message) {
-  if (!message.guild || message.guild.id !== config.guildId) return;
+  if (!message.guild || !loadModules(message.guild.id).messageLogs.enabled) return;
   if (message.author?.bot || message.system || message.webhookId) return;
 
   const content = message.content ?? '';

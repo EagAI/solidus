@@ -1,8 +1,9 @@
 import { MessageFlags } from 'discord.js';
 import { CUSTOM_ID } from '../constants.js';
-import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
+import { guildChannel } from '../utils/guildChannel.js';
 import { buildVerifyMessage } from '../embeds/verify.js';
-import { loadState, saveState, verifyPersistedMessage } from '../utils/state.js';
+import { getVerifyState, setVerifyState, verifyPersistedMessage } from '../utils/state.js';
 import { logConsole, logError, logWarn } from '../utils/logger.js';
 
 /**
@@ -44,16 +45,18 @@ async function refreshVerifyMessage(client, channelId, messageId) {
 }
 
 /**
- * @param {import('discord.js').Client} client
+ * @param {import('discord.js').Guild} guild
  */
-export async function ensureVerifyMessage(client) {
-  const state = loadState();
-  const channelId = config.verifyChannelId;
-  if (state.verify?.messageId && state.verify?.channelId === channelId) {
-    const ok = await verifyPersistedMessage(client, channelId, state.verify.messageId);
+export async function ensureVerifyMessage(guild) {
+  const { client } = guild;
+  const { enabled, channelId } = loadModules(guild.id).verify;
+  if (!enabled || !(await guildChannel(guild, channelId))) return;
+  const state = getVerifyState(guild.id);
+  if (state?.messageId && state?.channelId === channelId) {
+    const ok = await verifyPersistedMessage(client, channelId, state.messageId);
     if (ok) {
       try {
-        await refreshVerifyMessage(client, channelId, state.verify.messageId);
+        await refreshVerifyMessage(client, channelId, state.messageId);
         logConsole('verify', 'Patvirtinimo žinutė atnaujinta.');
       } catch (e) {
         logError('verify', 'Nepavyko atnaujinti patvirtinimo žinutės', e);
@@ -64,7 +67,7 @@ export async function ensureVerifyMessage(client) {
 
   const discoveredId = await findExistingVerifyMessage(client, channelId);
   if (discoveredId) {
-    saveState({ ...loadState(), verify: { channelId, messageId: discoveredId } });
+    setVerifyState(guild.id, { channelId, messageId: discoveredId });
     try {
       await refreshVerifyMessage(client, channelId, discoveredId);
       logConsole('verify', 'Rasta esama patvirtinimo žinutė — atnaujinta.');
@@ -74,12 +77,11 @@ export async function ensureVerifyMessage(client) {
     return;
   }
 
-  const base = loadState();
-  saveState({ ...base, verify: null });
+  setVerifyState(guild.id, null);
   const channel = await client.channels.fetch(channelId);
   if (!channel?.isTextBased()) return;
   const msg = await channel.send(buildVerifyMessage());
-  saveState({ ...loadState(), verify: { channelId, messageId: msg.id } });
+  setVerifyState(guild.id, { channelId, messageId: msg.id });
   logConsole('verify', `Patvirtinimo žinutė sukurta <#${channelId}>`);
 }
 
@@ -94,12 +96,13 @@ export function registerVerify(client) {
     try {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const member = await interaction.guild.members.fetch(interaction.user.id);
-      const role = await interaction.guild.roles.fetch(config.patvirtintasRoleId);
+      const roleId = loadModules(interaction.guild.id).verify.roleId;
+      const role = roleId ? await interaction.guild.roles.fetch(roleId).catch(() => null) : null;
       if (!role) {
         await interaction.editReply({ content: 'Klaida: Patvirtintas rolė nerasta.' });
         return;
       }
-      if (member.roles.cache.has(config.patvirtintasRoleId)) {
+      if (member.roles.cache.has(roleId)) {
         await interaction.editReply({ content: 'Jau sutikai su taisyklėmis.' });
         return;
       }

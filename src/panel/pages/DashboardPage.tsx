@@ -1,207 +1,107 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ACTIVITY,
-  BOT_STATUS,
-  DASH_STATS,
-  POPULAR_COMMANDS,
-  QUICK_ACTIONS,
-  RESOURCES,
-  SERVER_INFO,
-} from "../data/mock";
 import { PanelCard, PanelPageHeader } from "../components/ui";
+import { useGuildInfo } from "../data/api";
+import { loadPanelModules, type PanelModules } from "../data/modules";
 import "./DashboardPage.css";
 
+/** Module switches the bot really reads, with the page where each one is set up. */
+const MODULES: { label: string; to: string; on: (m: PanelModules) => boolean }[] = [
+  { label: "Pasisveikinimas", to: "/panel/nariai/entrance", on: (m) => m.entrance.enabled },
+  { label: "Atsisveikinimas", to: "/panel/nariai/goodbye", on: (m) => m.goodbye.enabled },
+  { label: "Auto-rolė", to: "/panel/nariai/autorole", on: (m) => m.autorole.enabled },
+  { label: "Lygiai ir XP", to: "/panel/lygiai", on: (m) => m.levels.enabled },
+  { label: "Tiketai", to: "/panel/tiketai/nustatymai", on: (m) => m.tickets.enabled },
+  { label: "Patvirtinimas", to: "/panel/nustatymai", on: (m) => m.verify.enabled },
+  { label: "Rolių atmintis", to: "/panel/nustatymai", on: (m) => m.roleMemory.enabled },
+  { label: "Žinučių logai", to: "/panel/nustatymai", on: (m) => m.messageLogs.enabled },
+  { label: "Anti-invite", to: "/panel/nustatymai", on: (m) => m.moderation.antiInvite },
+  { label: "Anti-scam", to: "/panel/nustatymai", on: (m) => m.moderation.antiScam },
+  { label: "Balso kanalai", to: "/panel/nustatymai", on: (m) => m.voice.enabled },
+  { label: "YouTube pranešimai", to: "/panel/nustatymai", on: (m) => m.youtube.enabled },
+];
+
+const nf = new Intl.NumberFormat("lt-LT");
+
 export default function DashboardPage() {
-  const maxSpark = Math.max(...BOT_STATUS.sparkline);
-  const [bot, setBot] = useState<{ online: boolean; tag: string | null; inviteUrl: string | null } | null>(null);
+  const { info, error } = useGuildInfo();
+  const [modules, setModules] = useState<PanelModules | null>(null);
+  const [bot, setBot] = useState<{ online: boolean; tag: string | null } | null>(null);
 
   useEffect(() => {
+    loadPanelModules().then(setModules);
     fetch("/api/status")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setBot(data))
-      .catch(() => setBot(null));
+      .then(setBot, () => setBot(null));
   }, []);
+
+  const stats = info
+    ? [
+        ["Nariai", info.memberCount],
+        ["Atviri tiketai", info.stats.openTickets],
+        ["Tiketų iš viso", info.stats.totalTickets],
+        ["Nariai su XP", info.stats.rankedMembers],
+      ]
+    : [];
 
   return (
     <div className="panel-page dash">
       <PanelPageHeader
-        title="Valdymo skydelis"
-        lead="Valdykite Solidus botą ir stebėkite aktyvumą realiu laiku."
+        title="Apžvalga"
+        lead={info ? info.name : error ?? "Kraunama…"}
       />
 
-      <PanelCard title="Botas">
-        <p style={{ marginBottom: 12, color: "var(--panel-muted)" }}>
-          {bot?.online
-            ? `Prisijungęs kaip ${bot.tag}. Šios panelės nustatymai rašomi į tą patį botą.`
-            : "Botas nepasiekiamas. Paleisk Bot/solidus su npm start ir užpildytu .env."}
-        </p>
-        {bot?.inviteUrl ? (
-          <a className="panel-btn panel-btn--primary" href={bot.inviteUrl} target="_blank" rel="noreferrer">
-            Kviesti į Discord
-          </a>
-        ) : null}
-      </PanelCard>
-
-      <div className="dash__stats">
-        {DASH_STATS.map((stat) => (
-          <article key={stat.id} className="dash__stat">
-            <p className="dash__stat-label">{stat.label}</p>
-            <p className="dash__stat-value">{stat.value}</p>
-            <p className="dash__stat-delta">{stat.delta}</p>
-          </article>
-        ))}
-      </div>
-
-      <div className="dash__mid">
-        <PanelCard title="Boto būsena" className="dash__status">
-          <div className="dash__status-main">
-            <span className="dash__status-pill">
-              <i /> {BOT_STATUS.label}
-            </span>
-            <div className="dash__status-grid">
-              <div>
-                <span>Discord API</span>
-                <strong>{BOT_STATUS.api}</strong>
-              </div>
-              <div>
-                <span>Duomenų bazė</span>
-                <strong>{BOT_STATUS.database}</strong>
-              </div>
-              <div>
-                <span>Uptime</span>
-                <strong>{BOT_STATUS.uptime}</strong>
-              </div>
-            </div>
-          </div>
-          <svg
-            className="dash__spark"
-            viewBox="0 0 120 36"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <polyline
-              fill="none"
-              stroke="url(#dashSparkGrad)"
-              strokeWidth="2"
-              points={BOT_STATUS.sparkline
-                .map((v, i) => {
-                  const x = (i / (BOT_STATUS.sparkline.length - 1)) * 120;
-                  const y = 32 - (v / maxSpark) * 28;
-                  return `${x},${y}`;
-                })
-                .join(" ")}
-            />
-            <defs>
-              <linearGradient id="dashSparkGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop stopColor="#6b4eff" />
-                <stop offset="1" stopColor="#49aefe" />
-              </linearGradient>
-            </defs>
-          </svg>
-        </PanelCard>
-
-        <PanelCard title="Naujausia veikla" className="dash__activity">
-          <ul className="dash__activity-list">
-            {ACTIVITY.map((item) => (
-              <li key={item.id}>
-                <span className={`dash__activity-dot dash__activity-dot--${item.type}`} />
-                <div>
-                  <strong>{item.text}</strong>
-                  <span>
-                    {item.user} · {item.time}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </PanelCard>
-
-        <div className="dash__side-stack">
-          <PanelCard title="Populiariausios komandos">
-            <ul className="dash__bars">
-              {POPULAR_COMMANDS.map((cmd) => (
-                <li key={cmd.name}>
-                  <div className="dash__bars-meta">
-                    <strong>{cmd.name}</strong>
-                    <span>{cmd.uses}</span>
-                  </div>
-                  <div className="dash__bars-track">
-                    <i style={{ width: `${cmd.pct}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </PanelCard>
-
-          <PanelCard title="Serverio informacija">
-            <dl className="dash__server">
-              <div>
-                <dt>Pavadinimas</dt>
-                <dd>{SERVER_INFO.name}</dd>
-              </div>
-              <div>
-                <dt>Savininkas</dt>
-                <dd>{SERVER_INFO.owner}</dd>
-              </div>
-              <div>
-                <dt>Sukurta</dt>
-                <dd>{SERVER_INFO.created}</dd>
-              </div>
-              <div>
-                <dt>Regionas</dt>
-                <dd>{SERVER_INFO.region}</dd>
-              </div>
-              <div>
-                <dt>Narių limitas</dt>
-                <dd>{SERVER_INFO.userLimit}</dd>
-              </div>
-            </dl>
-          </PanelCard>
-        </div>
-      </div>
-
-      <PanelCard title="Greiti veiksmai">
-        <div className="dash__actions">
-          {QUICK_ACTIONS.map((action) => (
-            <Link key={action.id} to={action.to} className="dash__action">
-              <img src={action.icon} alt="" width={28} height={28} aria-hidden="true" />
-              <span>{action.label}</span>
-            </Link>
+      {stats.length ? (
+        <div className="dash__stats">
+          {stats.map(([label, value]) => (
+            <article key={label} className="dash__stat">
+              <p className="dash__stat-label">{label}</p>
+              <p className="dash__stat-value">{nf.format(Number(value))}</p>
+            </article>
           ))}
         </div>
-      </PanelCard>
+      ) : null}
 
-      <div className="dash__bottom">
-        <PanelCard title="Sistemos ištekliai">
-          <div className="dash__gauges">
-            {RESOURCES.map((res) => (
-              <div key={res.id} className="dash__gauge">
-                <svg viewBox="0 0 36 36" aria-hidden="true">
-                  <circle cx="18" cy="18" r="15.5" className="dash__gauge-track" />
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15.5"
-                    className="dash__gauge-value"
-                    style={{
-                      strokeDasharray: `${res.value} ${100 - res.value}`,
-                    }}
-                  />
-                </svg>
-                <strong>{res.value}%</strong>
-                <span>{res.label}</span>
-              </div>
-            ))}
-          </div>
+      <div className="dash__mid">
+        <PanelCard title="Moduliai">
+          {modules ? (
+            <ul className="dash__modules">
+              {MODULES.map((mod) => {
+                const on = mod.on(modules);
+                return (
+                  <li key={mod.label}>
+                    <Link to={mod.to}>{mod.label}</Link>
+                    <span className={`panel-badge${on ? " is-on" : ""}`}>
+                      {on ? "Įjungta" : "Išjungta"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </PanelCard>
 
-        <PanelCard title="Atnaujinimai" className="dash__updates">
-          <p className="dash__version">V2.4.1</p>
-          <p className="dash__version-note">Dabartinė Solidus versija</p>
-          <Link to="/atnaujinimai" className="panel-btn panel-btn--ghost">
-            Peržiūrėti pakeitimus
-          </Link>
+        <PanelCard title="Serveris">
+          <dl className="dash__server">
+            <div>
+              <dt>Botas</dt>
+              <dd>{bot?.online ? `Prisijungęs (${bot.tag})` : "Nepasiekiamas"}</dd>
+            </div>
+            {info ? (
+              <div>
+                <dt>Sukurtas</dt>
+                <dd>{new Date(info.createdAt).toLocaleDateString("lt-LT")}</dd>
+              </div>
+            ) : null}
+            {info ? (
+              <div>
+                <dt>Kanalai / rolės</dt>
+                <dd>
+                  {info.channels.filter((c) => c.type === "text").length} / {info.roles.length}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
         </PanelCard>
       </div>
     </div>

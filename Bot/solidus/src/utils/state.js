@@ -1,107 +1,20 @@
-import {
-  getSetting,
-  queryAll,
-  runSqlNoSave,
-  withTransaction,
-} from '../db/database.js';
-
-const defaultState = () => ({
-  version: 1,
-  verify: null,
-  youtube: { lastVideoId: null, initialized: false },
-  linkExceptions: {},
-  voiceHub: null,
-  voiceChannels: {},
-});
+import { getSetting, queryAll, queryOne, runSql, setSetting } from '../db/database.js';
 
 /**
- * @returns {ReturnType<typeof defaultState>}
+ * Per-server bot state (verify message, voice hub, invite exceptions, temp voice channels).
  */
-function readStateFromDb() {
-  const state = defaultState();
-  state.verify = getSetting('verify');
-  state.youtube = getSetting('youtube') ?? state.youtube;
-  state.voiceHub = getSetting('voiceHub');
 
-  for (const row of queryAll('SELECT user_id, expires_at FROM link_exceptions')) {
-    state.linkExceptions[String(row.user_id)] = Number(row.expires_at);
-  }
-
-  for (const row of queryAll('SELECT channel_id, owner_id FROM voice_channels')) {
-    state.voiceChannels[String(row.channel_id)] = { ownerId: String(row.owner_id) };
-  }
-
-  return state;
+/** @param {string} guildId */
+export function getVerifyState(guildId) {
+  return getSetting(`verify:${guildId}`);
 }
 
 /**
- * @param {ReturnType<typeof defaultState>} next
+ * @param {string} guildId
+ * @param {{ channelId: string, messageId: string } | null} value
  */
-function writeStateToDb(next) {
-  withTransaction(() => {
-    if (next.verify != null) {
-      runSqlNoSave(
-        `INSERT INTO bot_settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-        ['verify', JSON.stringify(next.verify)],
-      );
-    } else {
-      runSqlNoSave("DELETE FROM bot_settings WHERE key = 'verify'");
-    }
-
-    runSqlNoSave(
-      `INSERT INTO bot_settings (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      ['youtube', JSON.stringify(next.youtube ?? { lastVideoId: null, initialized: false })],
-    );
-
-    if (next.voiceHub != null) {
-      runSqlNoSave(
-        `INSERT INTO bot_settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-        ['voiceHub', JSON.stringify(next.voiceHub)],
-      );
-    } else {
-      runSqlNoSave("DELETE FROM bot_settings WHERE key = 'voiceHub'");
-    }
-
-    runSqlNoSave('DELETE FROM link_exceptions');
-    for (const [userId, expiresAt] of Object.entries(next.linkExceptions ?? {})) {
-      runSqlNoSave(
-        'INSERT INTO link_exceptions (user_id, expires_at) VALUES (?, ?)',
-        [userId, expiresAt],
-      );
-    }
-
-    runSqlNoSave('DELETE FROM voice_channels');
-    for (const [channelId, meta] of Object.entries(next.voiceChannels ?? {})) {
-      if (!meta?.ownerId) continue;
-      runSqlNoSave(
-        'INSERT INTO voice_channels (channel_id, owner_id) VALUES (?, ?)',
-        [channelId, meta.ownerId],
-      );
-    }
-  });
-}
-
-let cache = null;
-
-export function loadState() {
-  if (cache) return cache;
-  cache = readStateFromDb();
-  return cache;
-}
-
-export function saveState(next) {
-  writeStateToDb(next);
-  cache = next;
-}
-
-export function mutateState(mutator) {
-  const s = loadState();
-  const next = mutator(structuredClone(s));
-  saveState(next);
-  return next;
+export function setVerifyState(guildId, value) {
+  setSetting(`verify:${guildId}`, value);
 }
 
 /**
@@ -123,86 +36,95 @@ export async function verifyPersistedMessage(client, channelId, messageId) {
 }
 
 /**
+ * @param {string} guildId
  * @param {string} userId
  * @returns {boolean}
  */
-export function hasActiveLinkException(userId) {
-  const state = loadState();
-  const expiresAt = state.linkExceptions?.[userId];
-  if (!expiresAt) return false;
-  if (Date.now() >= expiresAt) return false;
-  return true;
+export function hasActiveLinkException(guildId, userId) {
+  const row = queryOne('SELECT expires_at FROM link_exceptions WHERE guild_id = ? AND user_id = ?', [
+    guildId,
+    userId,
+  ]);
+  return row != null && Date.now() < Number(row.expires_at);
 }
 
 /**
+ * @param {string} guildId
  * @param {string} userId
  * @param {number} durationMs
  */
-export function grantLinkException(userId, durationMs) {
-  mutateState((s) => {
-    s.linkExceptions[userId] = Date.now() + durationMs;
-    return s;
-  });
+export function grantLinkException(guildId, userId, durationMs) {
+  runSql(
+    `INSERT INTO link_exceptions (guild_id, user_id, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT(guild_id, user_id) DO UPDATE SET expires_at = excluded.expires_at`,
+    [guildId, userId, Date.now() + durationMs],
+  );
 }
 
 /**
+ * @param {string} guildId
+ * @returns {{ channelId: string, ownerId: string }[]}
+ */
+export function listVoiceChannels(guildId) {
+  return queryAll('SELECT channel_id, owner_id FROM voice_channels WHERE guild_id = ?', [guildId]).map(
+    (row) => ({ channelId: String(row.channel_id), ownerId: String(row.owner_id) }),
+  );
+}
+
+/**
+ * @param {string} guildId
  * @param {string} ownerId
  * @returns {string | null} channelId
  */
-export function findVoiceChannelByOwner(ownerId) {
-  const channels = loadState().voiceChannels ?? {};
-  for (const [channelId, meta] of Object.entries(channels)) {
-    if (meta.ownerId === ownerId) return channelId;
-  }
-  return null;
+export function findVoiceChannelByOwner(guildId, ownerId) {
+  return listVoiceChannels(guildId).find((c) => c.ownerId === ownerId)?.channelId ?? null;
 }
 
 /**
  * @param {string} channelId
+ * @returns {{ ownerId: string } | null}
  */
 export function getVoiceChannelRecord(channelId) {
-  return loadState().voiceChannels?.[channelId] ?? null;
+  const row = queryOne('SELECT owner_id FROM voice_channels WHERE channel_id = ?', [channelId]);
+  return row ? { ownerId: String(row.owner_id) } : null;
 }
 
 /**
+ * One temp channel per owner per server.
+ * @param {string} guildId
  * @param {string} channelId
  * @param {string} ownerId
  */
-export function addVoiceChannel(channelId, ownerId) {
-  mutateState((s) => {
-    for (const [id, meta] of Object.entries(s.voiceChannels)) {
-      if (meta.ownerId === ownerId && id !== channelId) {
-        delete s.voiceChannels[id];
-      }
-    }
-    s.voiceChannels[channelId] = { ownerId };
-    return s;
-  });
+export function addVoiceChannel(guildId, channelId, ownerId) {
+  runSql('DELETE FROM voice_channels WHERE guild_id = ? AND owner_id = ? AND channel_id != ?', [
+    guildId,
+    ownerId,
+    channelId,
+  ]);
+  runSql(
+    `INSERT INTO voice_channels (channel_id, guild_id, owner_id) VALUES (?, ?, ?)
+     ON CONFLICT(channel_id) DO UPDATE SET owner_id = excluded.owner_id`,
+    [channelId, guildId, ownerId],
+  );
 }
 
-/**
- * @param {string} channelId
- */
+/** @param {string} channelId */
 export function removeVoiceChannel(channelId) {
-  mutateState((s) => {
-    delete s.voiceChannels[channelId];
-    return s;
-  });
+  runSql('DELETE FROM voice_channels WHERE channel_id = ?', [channelId]);
 }
 
 /**
+ * @param {string} guildId
  * @param {string | null} channelId
  */
-export function setVoiceHubChannelId(channelId) {
-  mutateState((s) => {
-    s.voiceHub = channelId ? { channelId } : null;
-    return s;
-  });
+export function setVoiceHubChannelId(guildId, channelId) {
+  setSetting(`voiceHub:${guildId}`, channelId ? { channelId } : null);
 }
 
 /**
+ * @param {string} guildId
  * @returns {string | null}
  */
-export function getVoiceHubChannelId() {
-  return loadState().voiceHub?.channelId ?? null;
+export function getVoiceHubChannelId(guildId) {
+  return getSetting(`voiceHub:${guildId}`)?.channelId ?? null;
 }

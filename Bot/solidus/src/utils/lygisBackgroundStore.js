@@ -5,10 +5,11 @@ import { loadImage } from '@napi-rs/canvas';
  * @param {string} userId
  * @returns {{ url: string, setBy: string, setAt: number } | null}
  */
-export function getLygisBackground(userId) {
-  const row = queryOne('SELECT url, set_by, set_at FROM lygis_backgrounds WHERE user_id = ?', [
-    userId,
-  ]);
+export function getLygisBackground(guildId, userId) {
+  const row = queryOne(
+    'SELECT url, set_by, set_at FROM lygis_backgrounds WHERE guild_id = ? AND user_id = ?',
+    [guildId, userId],
+  );
   if (!row?.url) return null;
   return {
     url: String(row.url),
@@ -22,15 +23,15 @@ export function getLygisBackground(userId) {
  * @param {string} url
  * @param {string} setByUserId
  */
-export function setLygisBackground(userId, url, setByUserId) {
+export function setLygisBackground(guildId, userId, url, setByUserId) {
   runSql(
-    `INSERT INTO lygis_backgrounds (user_id, url, set_by, set_at)
-     VALUES (?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET
+    `INSERT INTO lygis_backgrounds (guild_id, user_id, url, set_by, set_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(guild_id, user_id) DO UPDATE SET
        url = excluded.url,
        set_by = excluded.set_by,
        set_at = excluded.set_at`,
-    [userId, url, setByUserId, Date.now()],
+    [guildId, userId, url, setByUserId, Date.now()],
   );
 }
 
@@ -38,10 +39,10 @@ export function setLygisBackground(userId, url, setByUserId) {
  * @param {string} userId
  * @returns {boolean}
  */
-export function clearLygisBackground(userId) {
-  const existing = getLygisBackground(userId);
+export function clearLygisBackground(guildId, userId) {
+  const existing = getLygisBackground(guildId, userId);
   if (!existing) return false;
-  runSql('DELETE FROM lygis_backgrounds WHERE user_id = ?', [userId]);
+  runSql('DELETE FROM lygis_backgrounds WHERE guild_id = ? AND user_id = ?', [guildId, userId]);
   return true;
 }
 

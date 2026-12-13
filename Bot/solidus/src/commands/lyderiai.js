@@ -12,7 +12,7 @@ export async function executeLyderiai(interaction) {
   await interaction.deferReply();
 
   try {
-    const rows = getTopUsers(15);
+    const rows = getTopUsers(interaction.guildId, 15);
     const buffer = await buildLeaderboardImage(
       interaction.guild,
       interaction.client,

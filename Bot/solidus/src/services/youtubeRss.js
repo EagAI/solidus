@@ -6,6 +6,8 @@ import {
   ButtonStyle,
 } from 'discord.js';
 import { config } from '../config.js';
+import { loadModules } from '../modules/settings.js';
+import { guildChannel } from '../utils/guildChannel.js';
 import {
   TIKTOK_LIVE_URL,
   YOUTUBE_ANNOUNCE_MESSAGES,
@@ -18,7 +20,7 @@ import {
   migrateLegacyYoutubeState,
   setYoutubeLastVideoId,
 } from '../utils/youtubeAnnouncedStore.js';
-import { logError, logInfo, logConsole } from '../utils/logger.js';
+import { logError, logInfo, logConsole, logWarn } from '../utils/logger.js';
 
 const RSS_URL = (channelId) =>
   `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`;
@@ -34,8 +36,8 @@ let startTimer = null;
 /** @type {ReturnType<typeof setInterval> | null} */
 let pollTimer = null;
 
-/** @type {string | null} */
-let resolvedChannelId = null;
+/** Raw panel value (@handle, URL, UC… id) → UC… id. @type {Map<string, string>} */
+const resolvedChannelIds = new Map();
 
 /**
  * @param {string} message
@@ -147,12 +149,12 @@ function buildAnnouncementPayload(video, options = {}) {
 }
 
 /**
- * @param {import('discord.js').Client} client
+ * @param {import('discord.js').Guild} guild
  * @param {{ videoId: string, title: string, url: string }} video
  * @param {{ test?: boolean }} [options]
  */
-async function announceVideo(client, video, options = {}) {
-  const channel = await client.channels.fetch(config.youtubeAnnounceChannelId);
+async function announceVideo(guild, video, options = {}) {
+  const channel = await guildChannel(guild, loadModules(guild.id).youtube.announceChannelId);
   if (!channel?.isTextBased()) {
     logWarn('youtube', 'Skelbimo kanalas nerastas arba ne tekstinis.');
     return false;
@@ -163,75 +165,51 @@ async function announceVideo(client, video, options = {}) {
 }
 
 /**
+ * @param {string} guildId
  * @returns {Promise<string>}
  */
-async function ensureYoutubeChannelId() {
-  if (resolvedChannelId) return resolvedChannelId;
+async function ensureYoutubeChannelId(guildId) {
+  const raw = loadModules(guildId).youtube.channel.trim();
+  const cached = resolvedChannelIds.get(raw);
+  if (cached) return cached;
 
-  const raw = config.youtubeChannelId.trim();
   const parsed = parseYoutubeChannelInput(raw);
-
+  let resolved;
   if (parsed?.type === 'id') {
-    resolvedChannelId = parsed.value;
+    resolved = parsed.value;
   } else if (parsed) {
-    resolvedChannelId = await resolveYoutubeChannelId(raw);
-    logConsole(
-      'youtube',
-      `Iš \`${raw}\` gautas kanalas \`${resolvedChannelId}\`. Rekomenduojama .env naudoti UC… id.`,
-    );
+    resolved = await resolveYoutubeChannelId(raw);
+    logConsole('youtube', `Iš \`${raw}\` gautas kanalas \`${resolved}\`.`);
   } else {
-    throw new Error(
-      'YOUTUBE_CHANNEL_ID neteisingas — naudok UC… id (About → Share channel).',
-    );
+    throw new Error('YouTube kanalas neteisingas — naudok UC… id (About → Share channel).');
   }
 
-  migrateLegacyYoutubeState(resolvedChannelId);
-  return resolvedChannelId;
+  resolvedChannelIds.set(raw, resolved);
+  if (guildId === config.guildId) migrateLegacyYoutubeState(guildId, resolved);
+  return resolved;
 }
 
 /**
- * @param {import('discord.js').Client} client
+ * @param {import('discord.js').Guild} guild
  * @param {{ test?: boolean }} [options]
  */
-export async function runYoutubeRssCheck(client, options = {}) {
-  const ytChannelId = await ensureYoutubeChannelId();
+export async function runYoutubeRssCheck(guild, options = {}) {
+  const ytChannelId = await ensureYoutubeChannelId(guild.id);
   const video = await fetchNewestVideoFromRss(ytChannelId);
 
   if (options.test) {
-    const posted = await announceVideo(client, video, { test: true });
-    return {
-      ok: posted,
-      video,
-      announced: false,
-      skipped: false,
-      test: true,
-    };
+    const posted = await announceVideo(guild, video, { test: true });
+    return { ok: posted, video, announced: false, skipped: false, test: true };
   }
 
-  if (isYoutubeVideoAnnounced(ytChannelId, video.videoId)) {
-    return {
-      ok: true,
-      video,
-      announced: false,
-      skipped: true,
-      test: false,
-    };
-  }
-
-  const key = `${ytChannelId}:${video.videoId}`;
-  if (announcingKeys.has(key)) {
-    return {
-      ok: true,
-      video,
-      announced: false,
-      skipped: true,
-      test: false,
-    };
+  const key = `${guild.id}:${ytChannelId}:${video.videoId}`;
+  if (isYoutubeVideoAnnounced(guild.id, ytChannelId, video.videoId) || announcingKeys.has(key)) {
+    return { ok: true, video, announced: false, skipped: true, test: false };
   }
 
   announcingKeys.add(key);
   try {
-    const posted = await announceVideo(client, video);
+    const posted = await announceVideo(guild, video);
     if (!posted) {
       return {
         ok: false,
@@ -243,36 +221,33 @@ export async function runYoutubeRssCheck(client, options = {}) {
       };
     }
 
-    markYoutubeVideoAnnounced(ytChannelId, video.videoId);
+    markYoutubeVideoAnnounced(guild.id, ytChannelId, video.videoId);
     setYoutubeLastVideoId(ytChannelId, video.videoId);
-    lastRssErrorKey = null;
 
     logInfo(
       'youtube',
-      `Naujas vaizdo įrašas paskelbtas\n\n**[${video.title}](${video.url})**`,
+      `Naujas vaizdo įrašas paskelbtas (${guild.name})\n\n**[${video.title}](${video.url})**`,
     );
 
-    return {
-      ok: true,
-      video,
-      announced: true,
-      skipped: false,
-      test: false,
-    };
+    return { ok: true, video, announced: true, skipped: false, test: false };
   } finally {
     announcingKeys.delete(key);
   }
 }
 
 /**
+ * Every server with YouTube enabled and both fields set.
  * @param {import('discord.js').Client} client
  */
 async function pollYoutubeRss(client) {
-  try {
-    await runYoutubeRssCheck(client);
-  } catch (e) {
-    const ytId = resolvedChannelId ?? config.youtubeChannelId;
-    logRssIssue(`RSS klaida kanalui \`${ytId}\`: ${e?.message || e}`);
+  for (const guild of client.guilds.cache.values()) {
+    const youtube = loadModules(guild.id).youtube;
+    if (!youtube.enabled || !youtube.channel || !youtube.announceChannelId) continue;
+    try {
+      await runYoutubeRssCheck(guild);
+    } catch (e) {
+      logRssIssue(`RSS klaida (${guild.id}) kanalui \`${youtube.channel}\`: ${e?.message || e}`);
+    }
   }
 }
 
@@ -281,14 +256,6 @@ async function pollYoutubeRss(client) {
  */
 export async function startYoutubeRssPoll(client) {
   if (pollTimer || startTimer) return;
-
-  try {
-    const ytId = await ensureYoutubeChannelId();
-    logConsole('youtube', `RSS kanalas: \`${ytId}\``);
-  } catch (e) {
-    logRssIssue(`YouTube RSS neaktyvus: ${e?.message || e}`);
-    return;
-  }
 
   startTimer = setTimeout(() => {
     startTimer = null;
@@ -316,14 +283,16 @@ export function stopYoutubeRssPoll() {
 
 /**
  * @param {import('discord.js').Client} client
+ * @param {string} guildId
  */
-export async function handleAdminLiveCheck(client) {
-  return runYoutubeRssCheck(client);
+export async function handleAdminLiveCheck(client, guildId) {
+  return runYoutubeRssCheck(await client.guilds.fetch(guildId));
 }
 
 /**
  * @param {import('discord.js').Client} client
+ * @param {string} guildId
  */
-export async function handleAdminTestLive(client) {
-  return runYoutubeRssCheck(client, { test: true });
+export async function handleAdminTestLive(client, guildId) {
+  return runYoutubeRssCheck(await client.guilds.fetch(guildId), { test: true });
 }

@@ -102,30 +102,31 @@ export default function UptimePage() {
   const state = useUptime();
   const report = state.status === "ready" ? state.report : null;
   const days = useMemo(() => buildTimeline(report, 90), [report]);
+  // Time of the last answer from the bot (the hook polls every 60 s).
+  const checkedAt = useMemo(() => (state.status === "loading" ? null : new Date()), [state]);
   const uptime90 = averageUptime(days);
   const uptime30 = averageUptime(days.slice(-30));
 
+  const loading = state.status === "loading";
   const botUp = report?.online ?? false;
-  const badge =
-    state.status === "loading"
-      ? { cls: " uptime__badge--loading", text: "Tikrinama…" }
-      : botUp
-        ? { cls: "", text: "Visos sistemos veikia" }
-        : { cls: " uptime__badge--down", text: "Botas šiuo metu neveikia" };
+  const tone = loading ? "wait" : botUp ? "ok" : "down";
+  const headline = loading
+    ? "Tikrinama…"
+    : botUp
+      ? "Visos sistemos veikia"
+      : "Botas šiuo metu neveikia";
 
   const services: { name: string; status: DayStatus; text: string; meta: string }[] = [
     {
       name: "Discord botas",
-      status: state.status === "loading" ? "nodata" : botUp ? "operational" : "outage",
-      text: state.status === "loading" ? "Tikrinama" : botUp ? "Veikia" : "Neveikia",
-      meta:
-        report?.pingMs != null ? `Ping ~${report.pingMs} ms` : "Ping nežinomas",
+      status: loading ? "nodata" : botUp ? "operational" : "outage",
+      text: loading ? "Tikrinama" : botUp ? "Veikia" : "Neveikia",
+      meta: report?.pingMs != null ? `Ping ~${report.pingMs} ms` : "Ping nežinomas",
     },
     {
       name: "Valdymo panelė",
-      status:
-        state.status === "loading" ? "nodata" : report ? "operational" : "outage",
-      text: state.status === "loading" ? "Tikrinama" : report ? "Veikia" : "Nepasiekiama",
+      status: loading ? "nodata" : report ? "operational" : "outage",
+      text: loading ? "Tikrinama" : report ? "Veikia" : "Nepasiekiama",
       meta: report
         ? `Veikia be perkrovimo ${formatDuration(Date.now() - report.startedAt)}`
         : "—",
@@ -136,107 +137,101 @@ export default function UptimePage() {
     <div className="uptime">
       <SiteHeader />
 
-      <div className="uptime__hero">
-        <p className="uptime__eyebrow">Statusas</p>
-        <div className="uptime__hero-row">
-          <div>
-            <h1>Sistemos statusas</h1>
-            <p className="uptime__lead">
-              Ar Solidus botas ir valdymo panelė veikia dabar, ir kaip jie veikė
-              per pastarąsias 90 dienų. Duomenys atnaujinami kas minutę.
-            </p>
-          </div>
-          <div className={`uptime__badge${badge.cls}`} role="status">
-            <span className="uptime__badge-dot" />
-            {badge.text}
-          </div>
-        </div>
+      <main className="uptime__shell">
+        <header className="uptime__hero">
+          <p className="uptime__kicker">Statusas</p>
+          <h1>Sistemos statusas</h1>
+          <p className="uptime__lead">
+            Ar Solidus botas ir valdymo panelė veikia dabar, ir kaip jie veikė per
+            pastarąsias 90 dienų.
+          </p>
+        </header>
 
-        <div className="uptime__stats">
-          <article className="uptime__stat">
-            <p className="uptime__stat-label">90 dienų</p>
-            <p className="uptime__stat-value">{percent(uptime90)}</p>
-          </article>
-          <article className="uptime__stat">
-            <p className="uptime__stat-label">30 dienų</p>
-            <p className="uptime__stat-value">{percent(uptime30)}</p>
-          </article>
-          <article className="uptime__stat">
-            <p className="uptime__stat-label">Serverių</p>
-            <p className="uptime__stat-value">{report?.guilds ?? "—"}</p>
-          </article>
-        </div>
-      </div>
-
-      <div className="uptime__shell">
-        <section className="uptime__section">
-          <div className="uptime__section-head">
+        <section className={`uptime__now uptime__now--${tone}`} role="status" aria-live="polite">
+          <div className="uptime__now-head">
+            <span className="uptime__now-dot" aria-hidden="true" />
             <div>
-              <p className="uptime__eyebrow">Istorija</p>
-              <h2>Paskutinės 90 dienos</h2>
+              <h2>{headline}</h2>
+              <p>
+                Tikrinama kas minutę
+                {checkedAt
+                  ? ` · paskutinis patikrinimas ${checkedAt.toLocaleTimeString("lt-LT", { hour: "2-digit", minute: "2-digit" })}`
+                  : ""}
+              </p>
             </div>
-            <Link to="/pagalba" className="uptime__back-link">
-              Reikia pagalbos? →
-            </Link>
           </div>
+          <dl className="uptime__stats">
+            <div>
+              <dt>90 dienų</dt>
+              <dd>{percent(uptime90)}</dd>
+            </div>
+            <div>
+              <dt>30 dienų</dt>
+              <dd>{percent(uptime30)}</dd>
+            </div>
+            <div>
+              <dt>Serverių</dt>
+              <dd>{report?.guilds ?? "—"}</dd>
+            </div>
+            <div>
+              <dt>Ping</dt>
+              <dd>{report?.pingMs != null ? `${report.pingMs} ms` : "—"}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="uptime__section">
+          <h2>Komponentai</h2>
+          <ul className="uptime__services">
+            {services.map((service) => (
+              <li key={service.name} className="uptime__service">
+                <span className={`uptime__dot uptime__dot--${service.status}`} aria-hidden="true" />
+                <strong>{service.name}</strong>
+                <span className="uptime__service-meta">{service.meta}</span>
+                <em className={`uptime__service-state uptime__service-state--${service.status}`}>
+                  {service.text}
+                </em>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="uptime__section">
+          <h2>Paskutinės 90 dienų</h2>
           <UptimeTimeline days={days} />
           {report ? (
-            <p className="uptime__empty" style={{ marginTop: 12 }}>
-              Sekama nuo {formatDateTime(report.trackedSince)}.
-            </p>
+            <p className="uptime__note">Sekama nuo {formatDateTime(report.trackedSince)}.</p>
           ) : null}
         </section>
 
         <section className="uptime__section">
-          <p className="uptime__eyebrow">Dabar</p>
-          <h2>Komponentų būsena</h2>
-          <div className="uptime__services">
-            {services.map((service) => (
-              <article key={service.name} className="uptime__service">
-                <div className="uptime__service-top">
-                  <span
-                    className={`uptime__service-dot uptime__service-dot--${service.status}`}
-                  />
-                  <strong>{service.name}</strong>
-                  <em>{service.text}</em>
-                </div>
-                <div className="uptime__service-meta">
-                  <span>{service.meta}</span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="uptime__section">
-          <p className="uptime__eyebrow">Sutrikimai</p>
           <h2>Pastarieji sutrikimai</h2>
           {report && report.outages.length ? (
-            <div className="uptime__incidents">
+            <ul className="uptime__incidents">
               {report.outages.map((o) => (
-                <article key={o.start} className="uptime__incident">
-                  <div className="uptime__incident-top">
-                    <strong>Botas buvo nepasiekiamas</strong>
-                    <span className="uptime__incident-status">{o.minutes} min.</span>
-                  </div>
-                  <div className="uptime__incident-time">
-                    <span>Pradžia: {formatDateTime(o.start)}</span>
-                    <span>Pabaiga: {formatDateTime(o.end)}</span>
-                  </div>
-                </article>
+                <li key={o.start} className="uptime__incident">
+                  <strong>Botas buvo nepasiekiamas</strong>
+                  <span>
+                    {formatDateTime(o.start)} – {formatDateTime(o.end)}
+                  </span>
+                  <em>{o.minutes} min.</em>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <p className="uptime__empty">
+            <p className="uptime__note">
               {report
                 ? "Sutrikimų neužfiksuota."
-                : state.status === "loading"
+                : loading
                   ? "Kraunama…"
                   : "Istorija nepasiekiama, kol botas neveikia."}
             </p>
           )}
+          <p className="uptime__note">
+            Kažkas neveikia, nors čia viskas žalia? <Link to="/kontaktai">Parašyk mums</Link>.
+          </p>
         </section>
-      </div>
+      </main>
 
       <SiteFooter />
     </div>

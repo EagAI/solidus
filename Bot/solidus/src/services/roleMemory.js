@@ -17,7 +17,7 @@ export function collectSaveableRoleIds(member) {
  */
 export function saveMemberRoles(member) {
   const roleIds = collectSaveableRoleIds(member);
-  saveUserRoles(member.id, roleIds);
+  saveUserRoles(member.guild.id, member.id, roleIds);
   return roleIds;
 }
 
@@ -26,7 +26,7 @@ export function saveMemberRoles(member) {
  * @returns {Promise<{ hadSave: boolean, restored: string[], skipped: string[] } | null>}
  */
 export async function restoreMemberRoles(member) {
-  const saved = getSavedRoles(member.id);
+  const saved = getSavedRoles(member.guild.id, member.id);
   if (!saved?.roleIds?.length) return null;
 
   const guild = member.guild;
