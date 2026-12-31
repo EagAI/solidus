@@ -2,9 +2,11 @@ import { AttachmentBuilder } from 'discord.js';
 import { loadModules } from '../modules/settings.js';
 import { guildChannel } from '../utils/guildChannel.js';
 import { LEVEL_MILESTONE } from '../constants.js';
-import { buildLevelUpImage, isLevelMilestoneLevel } from '../utils/levelUpImage.js';
+import { isLevelMilestoneLevel } from '../utils/levelUpImage.js';
+import { buildLevelUpCard } from '../utils/lygisImage.js';
 import { grantLevelRole } from './levelRoles.js';
 import { logConsole, logError } from '../utils/logger.js';
+import { v2Image } from '../utils/v2.js';
 
 /**
  * @param {number} level
@@ -39,10 +41,10 @@ export async function announceLevelUp(client, member, level, opts = {}) {
     }
 
     const layout = resolveLevelUpLayout(level, milestone);
-    const buffer = await buildLevelUpImage(member, level, { layout });
+    const buffer = await buildLevelUpCard(member, level, layout);
     const attachment = new AttachmentBuilder(buffer, { name: 'lygis-pasiektas.png' });
 
-    await channel.send({ files: [attachment] });
+    await channel.send(v2Image(attachment));
     logConsole('xp', `Level-up ${level} (${layout}): ${member.user.tag} → <#${channel.id}>`);
   } catch (e) {
     logError('xp', 'Nepavyko išsiųsti level-up pranešimo', e);

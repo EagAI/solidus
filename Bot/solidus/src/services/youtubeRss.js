@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import {
-  EmbedBuilder,
+  escapeMarkdown,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -21,6 +21,7 @@ import {
   setYoutubeLastVideoId,
 } from '../utils/youtubeAnnouncedStore.js';
 import { logError, logInfo, logConsole, logWarn } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
 
 const RSS_URL = (channelId) =>
   `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`;
@@ -95,17 +96,6 @@ export async function fetchNewestVideoFromRss(ytChannelId) {
 }
 
 /**
- * @param {{ videoId: string, title: string, url: string }} video
- */
-function buildYoutubeEmbed(video) {
-  return new EmbedBuilder()
-    .setTitle(video.title)
-    .setURL(video.url)
-    .setColor(0xff0000)
-    .setImage(`https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`);
-}
-
-/**
  * @param {string} videoUrl
  */
 export function buildWatchButtons(videoUrl) {
@@ -140,12 +130,18 @@ function buildAnnouncementPayload(video, options = {}) {
     ? '🧪 Testinis YouTube skelbimas (nežymima kaip paskelbtas).'
     : `@everyone ${pickAnnounceMessage()}`;
 
-  return {
-    content,
-    embeds: [buildYoutubeEmbed(video)],
-    components: [buildWatchButtons(video.url)],
-    allowedMentions: options.test ? { parse: [] } : youtubeAllowedMentions,
-  };
+  return v2(
+    [
+      `### [${escapeMarkdown(video.title, { maskedLink: true })}](${video.url})`,
+      { image: `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg` },
+      buildWatchButtons(video.url),
+    ],
+    {
+      color: 0xff0000,
+      ping: content,
+      allowedMentions: options.test ? { parse: [] } : youtubeAllowedMentions,
+    },
+  );
 }
 
 /**

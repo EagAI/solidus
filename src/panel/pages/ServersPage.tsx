@@ -69,8 +69,27 @@ export default function ServersPage() {
   const { session, refresh } = usePanelSession();
   const [query, setQuery] = useState("");
   const loginFailed = params.get("login") === "failed";
+  const [inviting, setInviting] = useState<{ popup: Window; guildId: string } | null>(null);
+  const invited =
+    session.status === "ready" &&
+    session.guilds.some((g) => g.id === inviting?.guildId && g.botIn);
 
-  // After the invite tab is closed, pick up the newly joined server.
+  // Discord does not report back, so ask the bot while the invite window is open.
+  useEffect(() => {
+    if (!inviting) return;
+    if (invited) {
+      inviting.popup.close();
+      manage(inviting.guildId);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (inviting.popup.closed) setInviting(null);
+      else void refresh();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [inviting, invited, refresh]);
+
+  // After the invite window is closed by hand, pick up the newly joined server.
   useEffect(() => {
     let last = 0;
     const onFocus = () => {
@@ -82,17 +101,18 @@ export default function ServersPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
 
-  function manage(guild: PanelGuild) {
-    localStorage.setItem(GUILD_KEY, guild.id);
+  function manage(guildId: string) {
+    localStorage.setItem(GUILD_KEY, guildId);
     navigate("/panel/valdymas");
   }
 
   function invite(guild: PanelGuild) {
-    window.open(
+    const popup = window.open(
       `/api/invite?guildId=${encodeURIComponent(guild.id)}`,
       "solidus-invite",
       "width=520,height=780",
     );
+    if (popup) setInviting({ popup, guildId: guild.id });
   }
 
   if (session.status === "loading") {
@@ -134,6 +154,7 @@ export default function ServersPage() {
               Prisijungti su Discord
             </a>
           )}
+          {offline ? null : <p>Prisijungus tavo paskyra bus pridėta ir į Solidus Discord serverį.</p>}
         </div>
       </div>
     );
@@ -186,7 +207,7 @@ export default function ServersPage() {
       {list.length ? (
         <div className="servers__grid">
           {list.map((g) => (
-            <GuildCard key={g.id} guild={g} onManage={manage} onInvite={invite} />
+            <GuildCard key={g.id} guild={g} onManage={(g) => manage(g.id)} onInvite={invite} />
           ))}
         </div>
       ) : (

@@ -1,8 +1,19 @@
 export type PanelModules = {
-  entrance: { enabled: boolean; style: "banner" | "card"; channelId: string };
+  entrance: {
+    enabled: boolean;
+    style: "solidus" | "banner" | "card" | "ticket" | "poster" | "text" | "embed";
+    channelId: string;
+    bannerColor: string;
+    message: string;
+  };
   goodbye: { enabled: boolean; channelId: string; message: string };
   autorole: { enabled: boolean; roleId: string };
-  levels: { enabled: boolean; backgroundUrl: string; channelId: string };
+  levels: {
+    enabled: boolean;
+    style: "solidus" | "orange" | "ticket" | "poster";
+    backgroundUrl: string;
+    channelId: string;
+  };
   leaderboard: { enabled: boolean; accent: string };
   parukom: { enabled: boolean; xp: number; roleId: string };
   slap: { enabled: boolean; gifUrl: string; timeoutMin: number; xpPenalty: number };
@@ -28,16 +39,22 @@ export type PanelModules = {
   };
   voice: { enabled: boolean; categoryId: string };
   youtube: { enabled: boolean; channel: string; announceChannelId: string };
-  giveaway: { channelId: string };
+  giveaway: { channelId: string; prizeCategoryId: string };
   catalog: { enabled: boolean; description: string; category: string; inviteUrl: string };
   extras: { hitcar: boolean; jail: boolean; economy: boolean };
 };
 
 export const DEFAULT_MODULES: PanelModules = {
-  entrance: { enabled: true, style: "banner", channelId: "" },
+  entrance: {
+    enabled: true,
+    style: "solidus",
+    channelId: "",
+    bannerColor: "#8b5cf6",
+    message: "Sveiki atvykę į {server}, {user}! Dabar mūsų jau {count}.",
+  },
   goodbye: { enabled: false, channelId: "", message: "Viso gero, {user}." },
   autorole: { enabled: true, roleId: "" },
-  levels: { enabled: true, backgroundUrl: "", channelId: "" },
+  levels: { enabled: true, style: "solidus", backgroundUrl: "", channelId: "" },
   leaderboard: { enabled: true, accent: "#f26522" },
   parukom: { enabled: true, xp: 35, roleId: "" },
   slap: {
@@ -47,7 +64,7 @@ export const DEFAULT_MODULES: PanelModules = {
     xpPenalty: 1000,
   },
   tickets: {
-    enabled: true,
+    enabled: false,
     categoryId: "",
     panelChannelId: "",
     staffRoleIds: "",
@@ -73,7 +90,7 @@ export const DEFAULT_MODULES: PanelModules = {
   },
   voice: { enabled: false, categoryId: "" },
   youtube: { enabled: false, channel: "", announceChannelId: "" },
-  giveaway: { channelId: "" },
+  giveaway: { channelId: "", prizeCategoryId: "" },
   catalog: { enabled: false, description: "", category: "", inviteUrl: "" },
   extras: { hitcar: false, jail: false, economy: false },
 };

@@ -18,11 +18,8 @@ async function findExistingVerifyMessage(client, channelId) {
     const recent = await ch.messages.fetch({ limit: 100 });
     for (const msg of recent.values()) {
       if (msg.author.id !== client.user?.id) continue;
-      const hasVerifyButton = (msg.components ?? []).some((row) =>
-        row.components.some(
-          (c) => 'customId' in c && c.customId === CUSTOM_ID.VERIFY_NARYS,
-        ),
-      );
+      // The button sits inside a container, so look through the whole tree.
+      const hasVerifyButton = JSON.stringify(msg.components).includes(`"${CUSTOM_ID.VERIFY_NARYS}"`);
       if (hasVerifyButton) return msg.id;
     }
   } catch (e) {

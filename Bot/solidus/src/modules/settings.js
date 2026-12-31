@@ -1,10 +1,20 @@
 import { getSetting, setSetting } from '../db/database.js';
 
+/** Rendered by utils/entranceStyles.js; the panel lists the same ids in EntrancePage.tsx. */
+export const ENTRANCE_STYLES = ['solidus', 'banner', 'card', 'ticket', 'poster', 'text', 'embed'];
+
+/** Rendered by utils/lygisImage.js; the panel lists the same ids in LevelsLook.tsx. */
+export const LEVEL_STYLES = ['solidus', 'orange', 'ticket', 'poster'];
+
 export const DEFAULT_MODULES = {
   entrance: {
     enabled: true,
-    style: 'banner',
+    style: 'solidus',
     channelId: '',
+    /** Accent of the banner style; its dark background is mixed from it. */
+    bannerColor: '#8b5cf6',
+    /** For the text and embed styles: {user}, {server}, {count}. */
+    message: 'Sveiki atvykę į {server}, {user}! Dabar mūsų jau {count}.',
   },
   goodbye: {
     enabled: false,
@@ -17,6 +27,8 @@ export const DEFAULT_MODULES = {
   },
   levels: {
     enabled: true,
+    style: 'solidus',
+    /** Own photo behind the solidus and orange cards. */
     backgroundUrl: '',
     /** Level-up announcements; empty = no announcement. */
     channelId: '',
@@ -37,7 +49,8 @@ export const DEFAULT_MODULES = {
     xpPenalty: 1000,
   },
   tickets: {
-    enabled: true,
+    /** Turned on by the panel's setup, see setupTickets(). */
+    enabled: false,
     /** Discord category the ticket channels are created in. */
     categoryId: '',
     /** Where the panel's "Siųsti tiketų panelę" posts the open-ticket message. */
@@ -91,6 +104,8 @@ export const DEFAULT_MODULES = {
   },
   giveaway: {
     channelId: '',
+    /** Each winner gets a private channel in this category; empty = no channels. */
+    prizeCategoryId: '',
   },
   /** Public server catalog ("Atrask serverius"), opt-in. */
   catalog: {
@@ -129,7 +144,9 @@ export function mergeModules(partial) {
     }
   }
   if (!isHex(base.leaderboard.accent)) base.leaderboard.accent = DEFAULT_MODULES.leaderboard.accent;
-  if (base.entrance.style !== 'card') base.entrance.style = 'banner';
+  if (!isHex(base.entrance.bannerColor)) base.entrance.bannerColor = DEFAULT_MODULES.entrance.bannerColor;
+  if (!LEVEL_STYLES.includes(base.levels.style)) base.levels.style = DEFAULT_MODULES.levels.style;
+  if (!ENTRANCE_STYLES.includes(base.entrance.style)) base.entrance.style = DEFAULT_MODULES.entrance.style;
   return base;
 }
 

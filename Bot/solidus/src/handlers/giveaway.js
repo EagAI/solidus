@@ -1,159 +1,110 @@
-import { MessageFlags } from 'discord.js';
+import { ActionRowBuilder, MessageFlags, OverwriteType, UserSelectMenuBuilder } from 'discord.js';
 import {
-  GIVEAWAY_MODAL_ID,
+  GIVEAWAY_ADD_ID,
+  GIVEAWAY_CLOSE_ID,
   GIVEAWAY_ENTER_PREFIX,
-  createGiveaway,
-  parseGiveawayEndTime,
-  parseImageUrl,
-  parseWinnerCount,
-  refreshGiveawayMessage,
+  queueGiveawayRefresh,
 } from '../services/giveaway.js';
-import { getGiveaway, mutateGiveaway } from '../utils/giveawayStore.js';
-import { isModerator } from '../utils/modCheck.js';
+import { getUserRecord } from '../services/xp.js';
+import { findWinner, getGiveaway, mutateGiveaway } from '../utils/giveawayStore.js';
+import { isAdminOrModerator } from '../utils/modCheck.js';
 import { logError } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
+
+const CLOSE_DELAY_MS = 5000;
+
+const reply = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
 /**
  * @param {import('discord.js').Client} client
  */
 export function registerGiveaway(client) {
   client.on('interactionCreate', async (interaction) => {
-    if (!interaction.guild) return;
-
-    const isModal = interaction.isModalSubmit() && interaction.customId === GIVEAWAY_MODAL_ID;
-    const isEnter =
-      interaction.isButton() && interaction.customId.startsWith(GIVEAWAY_ENTER_PREFIX);
-    if (!isModal && !isEnter) return;
-
+    if (!interaction.guild || !(interaction.isButton() || interaction.isUserSelectMenu())) return;
+    const { customId } = interaction;
     try {
-      if (isModal) await handleGiveawayModal(interaction);
-      else await handleGiveawayEnter(interaction);
+      if (customId.startsWith(GIVEAWAY_ENTER_PREFIX)) await enter(interaction);
+      else if (customId === GIVEAWAY_CLOSE_ID) await closePrizeChannel(interaction);
+      else if (customId === GIVEAWAY_ADD_ID) await addToPrizeChannel(interaction);
     } catch (e) {
       logError('giveaway', 'Giveaway interakcijos klaida', e);
-      if (!interaction.isRepliable()) return;
-      if (interaction.deferred && !interaction.replied) {
-        await interaction.editReply({ content: 'Įvyko klaida.' }).catch(() => {});
-      } else if (!interaction.replied && !interaction.deferred) {
-        await interaction
-          .reply({ content: 'Įvyko klaida.', flags: MessageFlags.Ephemeral })
-          .catch(() => {});
-      }
+      const say = interaction.deferred || interaction.replied ? 'followUp' : 'reply';
+      await interaction[say]({ content: 'Įvyko klaida.', flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   });
 }
 
-/**
- * @param {import('discord.js').ModalSubmitInteraction} interaction
- */
-async function handleGiveawayModal(interaction) {
-  const member = interaction.member;
-  if (!member || !isModerator(member)) {
-    await interaction.reply({
-      content: 'Neturi teisių kurti giveaway.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
+/** @param {import('discord.js').ButtonInteraction} interaction */
+async function enter(interaction) {
+  const { user, guild, member } = interaction;
+  const giveaway = getGiveaway(interaction.customId.slice(GIVEAWAY_ENTER_PREFIX.length));
+  if (!giveaway) return reply(interaction, 'Šis giveaway nebegalioja.');
+  if (giveaway.ended || Date.now() >= giveaway.endsAt) return reply(interaction, 'Šis giveaway jau baigėsi.');
+  if (giveaway.entries.includes(user.id)) return reply(interaction, 'Tu jau dalyvauji šiame giveaway.');
+  if (giveaway.requiredRoleId && !member.roles.cache.has(giveaway.requiredRoleId)) {
+    return reply(interaction, `Kad dalyvautum, reikia rolės <@&${giveaway.requiredRoleId}>.`);
   }
-
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-  const title = interaction.fields.getTextInputValue('title').trim();
-  const description = interaction.fields.getTextInputValue('description')?.trim() ?? '';
-  const imageRaw = interaction.fields.getTextInputValue('image')?.trim() ?? '';
-  const winnersRaw = interaction.fields.getTextInputValue('winners');
-  const durationRaw = interaction.fields.getTextInputValue('duration');
-
-  const winnerCount = parseWinnerCount(winnersRaw);
-  if (!winnerCount) {
-    await interaction.editReply({
-      content: 'Laimėtojų skaičius turi būti nuo 1 iki 20.',
-    });
-    return;
-  }
-
-  const endResult = parseGiveawayEndTime(durationRaw);
-  if ('error' in endResult) {
-    await interaction.editReply({ content: endResult.error });
-    return;
-  }
-
-  let imageUrl = null;
-  if (imageRaw) {
-    imageUrl = parseImageUrl(imageRaw);
-    if (!imageUrl) {
-      await interaction.editReply({
-        content: 'Nuotraukos nuoroda turi prasidėti http:// arba https://',
-      });
-      return;
+  if (giveaway.requiredLevel) {
+    const { level } = getUserRecord(guild.id, user.id);
+    if (level < giveaway.requiredLevel) {
+      return reply(interaction, `Reikia bent **${giveaway.requiredLevel}** lygio. Tavo lygis: **${level}**.`);
     }
   }
-
-  if (!title) {
-    await interaction.editReply({ content: 'Pavadinimas negali būti tuščias.' });
-    return;
-  }
-
-  try {
-    const record = await createGiveaway(interaction.client, interaction.user, {
-      title,
-      description,
-      imageUrl,
-      winnerCount,
-      endsAt: endResult.endsAt,
-    }, interaction.guild);
-
-    await interaction.editReply({
-      content: `Giveaway sukurtas kanale <#${record.channelId}>: https://discord.com/channels/${interaction.guild.id}/${record.channelId}/${record.messageId}`,
-    });
-  } catch (e) {
-    logError('giveaway', 'Nepavyko sukurti giveaway', e);
-    await interaction.editReply({ content: 'Nepavyko sukurti giveaway.' });
-  }
+  mutateGiveaway(giveaway.id, (g) => {
+    g.entries.push(user.id);
+  });
+  queueGiveawayRefresh(interaction.client, giveaway.id);
+  return reply(interaction, 'Dalyvauji giveaway. Sėkmės!');
 }
 
-/**
- * @param {import('discord.js').ButtonInteraction} interaction
- */
-async function handleGiveawayEnter(interaction) {
-  const giveawayId = interaction.customId.slice(GIVEAWAY_ENTER_PREFIX.length);
-  const giveaway = getGiveaway(giveawayId);
+/** Staff only, and only in a channel the bot opened for a winner. */
+async function allowed(interaction) {
+  if (!isAdminOrModerator(interaction.member)) {
+    await reply(interaction, 'Tai gali tik administracija.');
+    return false;
+  }
+  if (!findWinner('prizeChannelId', interaction.channelId)) {
+    await reply(interaction, 'Tai veikia tik prizų kanaluose.');
+    return false;
+  }
+  return true;
+}
 
-  if (!giveaway || giveaway.ended) {
+async function closePrizeChannel(interaction) {
+  if (!(await allowed(interaction))) return;
+  await interaction.reply({ content: `Kanalą uždaro ${interaction.user}. Jis bus ištrintas po 5 sekundžių.` });
+  setTimeout(() => {
+    interaction.channel
+      .delete(`Prizo kanalą uždarė ${interaction.user.tag}`)
+      .catch((e) => logError('giveaway', 'Nepavyko ištrinti prizo kanalo', e));
+  }, CLOSE_DELAY_MS);
+}
+
+/** The button opens a member picker; picking someone gives them access. */
+async function addToPrizeChannel(interaction) {
+  if (!(await allowed(interaction))) return;
+  if (interaction.isButton()) {
     await interaction.reply({
-      content: 'Šis giveaway nebegalioja.',
+      content: 'Pasirink, ką pridėti prie šio kanalo:',
+      components: [
+        new ActionRowBuilder().addComponents(
+          new UserSelectMenuBuilder().setCustomId(GIVEAWAY_ADD_ID).setPlaceholder('Pasirink narį').setMaxValues(5),
+        ),
+      ],
       flags: MessageFlags.Ephemeral,
     });
     return;
   }
-
-  if (Date.now() >= giveaway.endsAt) {
-    await interaction.reply({
-      content: 'Giveaway jau baigėsi.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
+  const { channel, user, values } = interaction;
+  await interaction.deferUpdate();
+  for (const id of values) {
+    await channel.permissionOverwrites.edit(
+      id,
+      { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true },
+      { type: OverwriteType.Member },
+    );
   }
-
-  if (giveaway.entries.includes(interaction.user.id)) {
-    await interaction.reply({
-      content: 'Jau dalyvauji šiame giveaway.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
-  mutateGiveaway(giveawayId, (g) => {
-    g.entries.push(interaction.user.id);
-  });
-
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-  try {
-    await refreshGiveawayMessage(interaction.client, giveawayId);
-    await interaction.editReply({
-      content: '🎉 Esi giveaway dalyvių sąraše. Sėkmės!',
-    });
-  } catch (e) {
-    logError('giveaway', 'Nepavyko atnaujinti giveaway po dalyvavimo', e);
-    await interaction.editReply({ content: 'Dalyvavimas įrašytas, bet nepavyko atnaujinti skelbimo.' });
-  }
+  const added = values.map((id) => `<@${id}>`).join(', ');
+  await interaction.editReply({ content: `Pridėta: ${added}` });
+  await channel.send(v2([`${user} pridėjo ${added} prie kanalo.`], { allowedMentions: { parse: [], users: values } }));
 }

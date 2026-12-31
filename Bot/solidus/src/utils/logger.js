@@ -1,8 +1,8 @@
-import { EmbedBuilder } from 'discord.js';
 import { config } from '../config.js';
 import { loadModules } from '../modules/settings.js';
 import { guildChannel } from './guildChannel.js';
 import { EMBED_COLOR } from '../constants.js';
+import { fieldLines, v2 } from './v2.js';
 
 /** @type {import('discord.js').Client | null} */
 let logClient = null;
@@ -65,12 +65,8 @@ function formatLine(tag, message) {
  * @param {string} message
  * @param {number} [color]
  */
-function buildEmbed(tag, message, color) {
-  return new EmbedBuilder()
-    .setColor(color ?? TAG_COLORS[tag] ?? EMBED_COLOR)
-    .setTitle(TAG_LABELS[tag] ?? tag)
-    .setDescription(message.slice(0, 4096))
-    .setTimestamp();
+function buildLog(tag, message, color) {
+  return v2([`### ${TAG_LABELS[tag] ?? tag}`, message], { color: color ?? TAG_COLORS[tag] ?? EMBED_COLOR });
 }
 
 /**
@@ -97,7 +93,7 @@ export function logInfo(tag, message, opts = {}) {
   const line = formatLine(tag, message);
   console.log(line);
   if (!discord) return;
-  postLog({ embeds: [buildEmbed(tag, message)] }).catch(() => {});
+  postLog(buildLog(tag, message)).catch(() => {});
 }
 
 /**
@@ -116,7 +112,7 @@ export function logConsole(tag, message) {
 export function logWarn(tag, message) {
   const line = formatLine(tag, message);
   console.warn(line);
-  postLog({ embeds: [buildEmbed(tag, message, 0xfaa61a)] }).catch(() => {});
+  postLog(buildLog(tag, message, 0xfaa61a)).catch(() => {});
 }
 
 /**
@@ -135,9 +131,9 @@ export function logError(tag, message, err) {
   ]
     .filter(Boolean)
     .join('\n')
-    .slice(0, 4096);
+    .slice(0, 3900);
 
-  postLog({ embeds: [buildEmbed(tag, desc || message, 0xed4245)] }).catch(() => {});
+  postLog(buildLog(tag, desc || message, 0xed4245)).catch(() => {});
 }
 
 /**
@@ -149,21 +145,18 @@ export function logError(tag, message, err) {
  * @param {string} [opts.image]
  * @param {import('discord.js').Guild} [opts.guild] Send to this server's message-log channel instead of the bot log.
  */
-export async function logEmbed({ title, description, fields = [], color = EMBED_COLOR, image, guild }) {
+export async function logEvent({ title, description, fields = [], color = EMBED_COLOR, image, guild }) {
   const line = description ? `${title} — ${description}` : title;
   console.log(`[log] ${line}`);
 
   if (!logClient) return;
 
-  const embed = new EmbedBuilder().setColor(color).setTitle(title).setTimestamp();
-  if (description) embed.setDescription(description.slice(0, 4096));
-  if (fields.length) embed.addFields(fields);
-  if (image) embed.setImage(image);
+  const payload = v2([`### ${title}`, description, fieldLines(fields), image && { image }], { color });
   if (!guild) {
-    await postLog({ embeds: [embed] });
+    await postLog(payload);
     return;
   }
   const { enabled, channelId } = loadModules(guild.id).messageLogs;
   const ch = enabled ? await guildChannel(guild, channelId) : null;
-  if (ch?.isTextBased()) await ch.send({ embeds: [embed] });
+  if (ch?.isTextBased()) await ch.send(payload);
 }

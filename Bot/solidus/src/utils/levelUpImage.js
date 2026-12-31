@@ -105,10 +105,10 @@ function drawLevelBadge(ctx, cx, cy, r, level) {
   ctx.fillStyle = ORANGE.text;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.max(9, Math.floor(r * 0.2))}px "Segoe UI", Arial, sans-serif`;
+  ctx.font = `bold ${Math.max(9, Math.floor(r * 0.2))}px "Segoe UI", "Noto Color Emoji", Arial, sans-serif`;
   ctx.fillText('LYGIS', cx, cy - r * 0.42);
 
-  ctx.font = `bold ${level >= 10 ? r * 0.75 : r * 0.85}px "Segoe UI", Arial, sans-serif`;
+  ctx.font = `bold ${level >= 10 ? r * 0.75 : r * 0.85}px "Segoe UI", "Noto Color Emoji", Arial, sans-serif`;
   ctx.fillStyle = ORANGE.borderStart;
   ctx.fillText(String(level), cx, cy + r * 0.12);
   ctx.restore();
@@ -140,23 +140,23 @@ async function buildBannerLayout(member, newLevel, opts) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = ORANGE.borderStart;
-  ctx.font = 'bold 13px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 13px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('⬆  LYGIS PASIEKTAS', textX, 58);
 
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 28px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(
-    truncateText(displayName, textMaxW, ctx, 'bold 28px "Segoe UI", Arial, sans-serif'),
+    truncateText(displayName, textMaxW, ctx, 'bold 28px "Segoe UI", "Noto Color Emoji", Arial, sans-serif'),
     textX,
     98,
   );
 
   ctx.fillStyle = ORANGE.textMuted;
-  ctx.font = '18px "Segoe UI", Arial, sans-serif';
+  ctx.font = '18px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   if (showHandle) ctx.fillText(`@${handle}`, textX, 126);
 
   ctx.fillStyle = ORANGE.text;
-  ctx.font = '20px "Segoe UI", Arial, sans-serif';
+  ctx.font = '20px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(`Pasiekei ${newLevel} lygį — sveikiname! 🎉`, textX, showHandle ? 162 : 140, textMaxW + 40);
 
   drawLevelBadge(ctx, badgeCx, HEIGHT / 2, 52, newLevel);
@@ -192,25 +192,25 @@ async function buildCompactLayout(member, newLevel, opts) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = ORANGE.borderStart;
-  ctx.font = 'bold 10px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 10px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('⬆  LYGIS PASIEKTAS', textX, 42);
 
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 20px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(
-    truncateText(displayName, textMaxW, ctx, 'bold 20px "Segoe UI", Arial, sans-serif'),
+    truncateText(displayName, textMaxW, ctx, 'bold 20px "Segoe UI", "Noto Color Emoji", Arial, sans-serif'),
     textX,
     68,
   );
 
   ctx.fillStyle = ORANGE.textMuted;
-  ctx.font = '13px "Segoe UI", Arial, sans-serif';
+  ctx.font = '13px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   if (showHandle) {
     ctx.fillText(`@${handle}`, textX, 86);
   }
 
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 14px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(`Lygis ${newLevel}`, textX, showHandle ? 108 : 94);
 
   drawLevelBadge(ctx, badgeCx, HEIGHT / 2, BADGE_R, newLevel);
@@ -244,9 +244,9 @@ async function buildCenterLayout(member, newLevel, opts) {
   let textY = avatarTop + avatarSize + 20;
 
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 26px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(
-    truncateText(displayName, WIDTH - PAD * 2, ctx, 'bold 26px "Segoe UI", Arial, sans-serif'),
+    truncateText(displayName, WIDTH - PAD * 2, ctx, 'bold 26px "Segoe UI", "Noto Color Emoji", Arial, sans-serif'),
     WIDTH / 2,
     textY,
   );
@@ -254,13 +254,13 @@ async function buildCenterLayout(member, newLevel, opts) {
 
   if (showHandle) {
     ctx.fillStyle = ORANGE.textMuted;
-    ctx.font = '16px "Segoe UI", Arial, sans-serif';
+    ctx.font = '16px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(`@${handle}`, WIDTH / 2, textY);
     textY += 22;
   }
 
   ctx.fillStyle = ORANGE.borderStart;
-  ctx.font = 'bold 12px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 12px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('LYGIS PASIEKTAS', WIDTH / 2, textY + 10);
   textY += 34;
 
@@ -272,7 +272,7 @@ async function buildCenterLayout(member, newLevel, opts) {
   ctx.fillStyle = bigGlow;
   ctx.fillRect(0, levelY - 120, WIDTH, 240);
 
-  ctx.font = `bold ${newLevel >= 10 ? 108 : 128}px "Segoe UI", Arial, sans-serif`;
+  ctx.font = `bold ${newLevel >= 10 ? 108 : 128}px "Segoe UI", "Noto Color Emoji", Arial, sans-serif`;
   const numGrad = ctx.createLinearGradient(WIDTH / 2 - 60, levelY - 60, WIDTH / 2 + 60, levelY + 60);
   numGrad.addColorStop(0, ORANGE.borderStart);
   numGrad.addColorStop(0.5, ORANGE.borderMid);
@@ -321,23 +321,23 @@ async function buildSplitLayout(member, newLevel, opts) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = ORANGE.borderStart;
-  ctx.font = 'bold 11px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 11px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('SVEIKINAME', textX, avatarY + 18);
 
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 30px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 30px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(
-    truncateText(displayName, textMaxW, ctx, 'bold 30px "Segoe UI", Arial, sans-serif'),
+    truncateText(displayName, textMaxW, ctx, 'bold 30px "Segoe UI", "Noto Color Emoji", Arial, sans-serif'),
     textX,
     avatarY + 52,
   );
 
   ctx.fillStyle = ORANGE.textMuted;
-  ctx.font = '16px "Segoe UI", Arial, sans-serif';
+  ctx.font = '16px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   if (showHandle) ctx.fillText(`@${handle}`, textX, avatarY + 78);
 
   ctx.fillStyle = 'rgba(255, 180, 120, 0.95)';
-  ctx.font = 'bold 15px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 15px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(`▲  Lygis ${newLevel}`, textX, avatarY + (showHandle ? AVATAR - 6 : 102));
 
   ctx.save();
@@ -367,10 +367,10 @@ async function buildSplitLayout(member, newLevel, opts) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-  ctx.font = 'bold 14px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 14px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('NAUJAS LYGIS', panelCx, panelCy - 56);
 
-  ctx.font = `bold ${newLevel >= 10 ? 96 : 112}px "Segoe UI", Arial, sans-serif`;
+  ctx.font = `bold ${newLevel >= 10 ? 96 : 112}px "Segoe UI", "Noto Color Emoji", Arial, sans-serif`;
   ctx.fillStyle = '#ffffff';
   ctx.shadowColor = 'rgba(0,0,0,0.35)';
   ctx.shadowBlur = 12;

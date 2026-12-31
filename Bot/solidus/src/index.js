@@ -1,4 +1,5 @@
 import { Client, GatewayIntentBits, Partials } from 'discord.js';
+import './utils/fonts.js';
 import { config } from './config.js';
 import { initDatabase } from './db/database.js';
 import { registerHandlers, runAfterReady } from './handlers/index.js';

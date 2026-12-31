@@ -1,4 +1,4 @@
-import { EmbedBuilder, AttachmentBuilder } from 'discord.js';
+import { AttachmentBuilder } from 'discord.js';
 import { ocrImage } from '../antiscam/ocrImage.js';
 import { scoreText } from '../antiscam/scoreText.js';
 import { config } from '../config.js';
@@ -7,6 +7,7 @@ import { guildChannel } from '../utils/guildChannel.js';
 import { isModerator } from '../utils/modCheck.js';
 import { buildScamLogRow } from './scamLogButtons.js';
 import { logError, logInfo, logWarn } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
 
 const MAX_LOG_FILES = 10;
 
@@ -131,7 +132,7 @@ export async function handleAntiScam(message) {
     await deleteScamMessage(message);
     logInfo(
       'antiscam',
-      `**${message.author.tag}**\n<@${message.author.id}>\n\nSukčiavimo hit (admin embed neišsiųstas).`,
+      `**${message.author.tag}**\n<@${message.author.id}>\n\nSukčiavimo hit (admin pranešimas neišsiųstas).`,
     );
     return true;
   }
@@ -153,7 +154,8 @@ export async function handleAntiScam(message) {
       const res = await fetch(att.url);
       if (!res.ok) continue;
       const buf = Buffer.from(await res.arrayBuffer());
-      const ext = att.name?.includes('.') ? att.name.split('.').pop() : 'png';
+      // Must be a plain file name: the message refers to it as attachment://name.
+      const ext = /\.([a-z0-9]{1,5})$/i.exec(att.name ?? '')?.[1] ?? 'png';
       files.push(new AttachmentBuilder(buf, { name: `scam-${message.id}-${idx + 1}.${ext}` }));
       idx++;
     } catch (err) {
@@ -165,44 +167,29 @@ export async function handleAntiScam(message) {
     message.url ||
     `https://discord.com/channels/${message.guildId}/${message.channelId}/${message.id}`;
 
-  const embed = new EmbedBuilder()
-    .setColor(0xff6600)
-    .setTitle('Sukčiavimo įtartino paveikslo nuskaitymas')
-    .setDescription(
-      'Narys gavo **laiko limitą** (galima koreguoti / nuimti žemiau). ' +
-        'Nuotraukos žemiau = nukopijuoti priedai; **kanalo žinutė ištrinta**.',
-    )
-    .addFields(
-      { name: 'Narys', value: `${message.author} (\`${message.author.id}\`)`, inline: true },
-      { name: 'Kanalas', value: `${message.channel}`, inline: true },
-      {
-        name: 'Originali žinutė',
-        value: `ID: \`${message.id}\`\n[Prieš trinant](${jump}) — dabar nebegalioja, nes ištrinta.`,
-        inline: false,
-      },
-      { name: 'Signalai', value: reasonList.slice(0, 1024) || '—', inline: false },
-      {
-        name: 'Balas',
-        value: `**${bestScore}** / slenkstis **${config.scamScoreThreshold}**`,
-        inline: true,
-      },
-    )
-    .setFooter({ text: 'Automatinis skenavimas — gali klysti. Naudokite mygtukus atsargiai.' })
-    .setTimestamp();
-
-  if (imageAttachments.size > MAX_LOG_FILES) {
-    embed.addFields({
-      name: 'Pastaba',
-      value: `Rodyta tik pirmi ${MAX_LOG_FILES} priedai iš ${imageAttachments.size}.`,
-      inline: false,
-    });
-  }
+  const text = [
+    '### Sukčiavimo įtartino paveikslo nuskaitymas',
+    'Narys gavo **laiko limitą** (galima koreguoti / nuimti žemiau). Nuotraukos žemiau = nukopijuoti priedai; **kanalo žinutė ištrinta**.',
+    '',
+    `**Narys:** ${message.author} (\`${message.author.id}\`)`,
+    `**Kanalas:** ${message.channel}`,
+    `**Balas:** ${bestScore} / slenkstis ${config.scamScoreThreshold}`,
+    `**Originali žinutė:** \`${message.id}\` ([prieš trinant](${jump}), dabar nebegalioja)`,
+    `**Signalai**\n${reasonList.slice(0, 1024)}`,
+  ].join('\n');
+  const notes = [
+    imageAttachments.size > MAX_LOG_FILES &&
+      `-# Rodyta tik pirmi ${MAX_LOG_FILES} priedai iš ${imageAttachments.size}.`,
+    '-# Automatinis skenavimas gali klysti. Naudokite mygtukus atsargiai.',
+  ].filter(Boolean).join('\n');
 
   const row = buildScamLogRow(message.guildId, message.author.id);
 
   if (logCh?.isTextBased()) {
     try {
-      await logCh.send({ embeds: [embed], files, components: [row] });
+      await logCh.send(
+        v2([text, ...files.map((f) => ({ image: `attachment://${f.name}` })), notes, row], { color: 0xff6600, files }),
+      );
       logInfo(
         'antiscam',
         `**${message.author.tag}**\n<@${message.author.id}>\n\n• Kanalas: <#${message.channelId}>\n• Balas: **${bestScore}**`,

@@ -49,10 +49,19 @@ Give it the exact list of finished changes and new open items. Don't edit `progr
 - In a very long session, suggest starting a new one: the whole history is resent with every message.
 
 ### Asking and tools
+- When the user names one of their projects as the reference, search the whole disk for every copy, use the
+  newest one, and compare the result with it side by side before calling it done. (The giveaway followed an
+  outdated `makenbot`; the right one is `Documents/Discordbots/makenbot`.)
 - When the user names a skill, tool or library you don't have, don't answer "no" from memory:
   ask for the link or search for it first, then use it.
 - "Where is X?" about a planned but missing feature means "build X": do it, don't just explain
   why it isn't there and ask. (Discovery page: explained and asked, user had to repeat.)
+- A new flow must be reachable from the page its menu item opens, and must be tested with the settings real
+  servers already have, not only the defaults. (Ticket setup sat on a sub-page and was skipped when a
+  category was already saved; the user thought it was never built.)
+- Build exactly the rule the user described. Don't add a limit of your own ("only once", "only if…");
+  if one seems wise, suggest it and wait. (Auto-join on login was limited to once per user; the user
+  left, logged in again and wasn't added.)
 - For big, slow approaches (multi-hour pipelines), state realistically what the result will look like
   before investing hours, and offer the cheaper alternative.
 
@@ -83,6 +92,7 @@ Give it the exact list of finished changes and new open items. Don't edit `progr
   Lithuanian counts need the right noun form (1 serveris, 2 serveriai, 10 serverių).
 
 ### Code
+- Every bot message is Components V2, never an embed or bare text: build it with `Bot/solidus/src/utils/v2.js`.
 - Don't put `mix-blend-mode` or `will-change` on an animated GIF or video next to other animated
   layers: it flickers. Use video (not GIF) and put a black-background video on a page background of
   the same black (`#010103`).

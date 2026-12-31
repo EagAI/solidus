@@ -1,18 +1,27 @@
 import { persistDatabase, queryAll, queryOne, runSqlNoSave, withTransaction } from '../db/database.js';
 
+/**
+ * In draw order; a replacement stands right after the winner it replaced.
+ * @typedef {{ userId: string, rerolled: boolean, postId: string | null, prizeChannelId: string | null }} GiveawayWinner
+ */
+
 /** @typedef {{
  *   id: string,
  *   messageId: string,
  *   channelId: string,
  *   hostId: string,
  *   title: string,
+ *   reward: string,
  *   description: string,
+ *   requiredRoleId: string | null,
+ *   requiredLevel: number | null,
+ *   ping: string,
  *   imageUrl: string | null,
  *   winnerCount: number,
  *   endsAt: number,
  *   entries: string[],
  *   ended: boolean,
- *   winners: string[],
+ *   winners: GiveawayWinner[],
  * }} GiveawayRecord */
 
 /**
@@ -39,13 +48,20 @@ function rowToGiveaway(row) {
     channelId: String(row.channel_id),
     hostId: String(row.host_id),
     title: String(row.title),
+    reward: String(row.reward ?? ''),
     description: String(row.description ?? ''),
+    requiredRoleId: row.required_role_id ? String(row.required_role_id) : null,
+    requiredLevel: row.required_level ? Number(row.required_level) : null,
+    ping: String(row.ping ?? 'everyone'),
     imageUrl: row.image_url ? String(row.image_url) : null,
     winnerCount: Number(row.winner_count ?? 1),
     endsAt: Number(row.ends_at),
     entries: Array.isArray(entries) ? entries : [],
     ended: Boolean(row.ended),
-    winners: Array.isArray(winners) ? winners : [],
+    // Giveaways ended before 0.12 stored plain user IDs.
+    winners: (Array.isArray(winners) ? winners : []).map((w) =>
+      typeof w === 'string' ? { userId: w, rerolled: false, postId: null, prizeChannelId: null } : w,
+    ),
   };
 }
 
@@ -56,8 +72,8 @@ function upsertGiveaway(record) {
   runSqlNoSave(
     `INSERT INTO giveaways (
       id, message_id, channel_id, host_id, title, description, image_url,
-      winner_count, ends_at, entries, ended, winners
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      winner_count, ends_at, entries, ended, winners, reward, required_role_id, ping, required_level
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       message_id = excluded.message_id,
       channel_id = excluded.channel_id,
@@ -69,7 +85,11 @@ function upsertGiveaway(record) {
       ends_at = excluded.ends_at,
       entries = excluded.entries,
       ended = excluded.ended,
-      winners = excluded.winners`,
+      winners = excluded.winners,
+      reward = excluded.reward,
+      required_role_id = excluded.required_role_id,
+      ping = excluded.ping,
+      required_level = excluded.required_level`,
     [
       record.id,
       record.messageId || null,
@@ -83,6 +103,10 @@ function upsertGiveaway(record) {
       JSON.stringify(record.entries ?? []),
       record.ended ? 1 : 0,
       JSON.stringify(record.winners ?? []),
+      record.reward ?? '',
+      record.requiredRoleId ?? null,
+      record.ping ?? 'everyone',
+      record.requiredLevel ?? null,
     ],
   );
 }
@@ -121,6 +145,22 @@ export function getGiveaway(id) {
 export function getGiveawayByMessageId(messageId) {
   const row = queryOne('SELECT * FROM giveaways WHERE message_id = ?', [messageId]);
   return row ? rowToGiveaway(row) : null;
+}
+
+/**
+ * The giveaway one of whose winners has this post or prize channel.
+ * @param {'postId' | 'prizeChannelId'} field
+ * @param {string} id
+ * @returns {{ giveaway: GiveawayRecord, winner: GiveawayWinner } | null}
+ */
+export function findWinner(field, id) {
+  if (!/^\d+$/.test(id)) return null;
+  for (const row of queryAll('SELECT * FROM giveaways WHERE winners LIKE ?', [`%"${id}"%`])) {
+    const giveaway = rowToGiveaway(row);
+    const winner = giveaway.winners.find((w) => w[field] === id);
+    if (winner) return { giveaway, winner };
+  }
+  return null;
 }
 
 /**

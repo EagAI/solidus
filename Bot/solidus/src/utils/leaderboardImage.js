@@ -75,9 +75,9 @@ export async function buildLeaderboardImage(guild, client, rows = []) {
   if (rows.length === 0) {
     ctx.textAlign = 'center';
     ctx.fillStyle = ORANGE.text;
-    ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 34px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText('Lyderių dar nėra', WIDTH / 2, height / 2 - 14);
-    ctx.font = '17px "Segoe UI", Arial, sans-serif';
+    ctx.font = '17px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillStyle = ORANGE.textDim;
     ctx.fillText('Rašyk kanaluose — pradėk rinkti XP', WIDTH / 2, height / 2 + 28);
     drawOrangeBorder(ctx, WIDTH, height, 16, 3);
@@ -88,10 +88,10 @@ export async function buildLeaderboardImage(guild, client, rows = []) {
 
   ctx.textAlign = 'left';
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 34px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('LYDERIŲ LENTELĖ', PAD + 6, PAD + 46);
 
-  ctx.font = '14px "Segoe UI", Arial, sans-serif';
+  ctx.font = '14px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillStyle = ORANGE.textDim;
   const sub = guild.name.length > 48 ? `${guild.name.slice(0, 46)}…` : guild.name;
   ctx.fillText(sub.toUpperCase(), PAD + 6, PAD + 76);
@@ -102,7 +102,7 @@ export async function buildLeaderboardImage(guild, client, rows = []) {
   const colLevel = WIDTH - PAD - 200;
   const colXp = WIDTH - PAD - 10;
 
-  ctx.font = '11px "Segoe UI", Arial, sans-serif';
+  ctx.font = '11px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.38)';
   ctx.fillText('#', colRank, PAD + HEADER_H - 6);
   ctx.fillText('NARYS', colName, PAD + HEADER_H - 6);
@@ -132,7 +132,7 @@ export async function buildLeaderboardImage(guild, client, rows = []) {
     else if (e.rank === 3) rankColor = ORANGE.top3;
 
     ctx.fillStyle = rankColor;
-    ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 17px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(String(e.rank), colRank, y + 24);
 
     const avR = 18;
@@ -161,22 +161,22 @@ export async function buildLeaderboardImage(guild, client, rows = []) {
     }
 
     ctx.fillStyle = '#f0f2f8';
-    ctx.font = '16px "Segoe UI", Arial, sans-serif';
+    ctx.font = '16px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(e.display, colName, y + 24);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = accent;
-    ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 16px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(String(e.level), colLevel, y + 24);
     ctx.fillStyle = ORANGE.text;
-    ctx.font = '15px "Segoe UI", Arial, sans-serif';
+    ctx.font = '15px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(Number(e.xp).toLocaleString('lt-LT'), colXp, y + 24);
     ctx.textAlign = 'left';
 
     y += ROW_H;
   }
 
-  ctx.font = '12px "Segoe UI", Arial, sans-serif';
+  ctx.font = '12px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.28)';
   ctx.fillText('Top 15 pagal bendrą XP', PAD + 6, height - PAD + 10);
 

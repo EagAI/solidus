@@ -5,7 +5,7 @@ import {
   formatChannelRef,
   formatMessageContentCode,
 } from '../utils/messageLogFormat.js';
-import { logEmbed, logError } from '../utils/logger.js';
+import { logEvent, logError } from '../utils/logger.js';
 
 /**
  * @param {import('discord.js').Client} client
@@ -32,7 +32,7 @@ export function registerMessageEditLog(client) {
       });
       const jump = url ? `[Eiti į žinutę](${url})` : '—';
 
-      await logEmbed({
+      await logEvent({
         guild: newMessage.guild,
         title: 'Žinutė redaguota',
         description: jump,

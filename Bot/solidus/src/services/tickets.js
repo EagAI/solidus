@@ -3,12 +3,12 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
-  EmbedBuilder,
   PermissionFlagsBits,
 } from 'discord.js';
 import { insertSql, queryOne, runSql } from '../db/database.js';
-import { idList, loadModules } from '../modules/settings.js';
+import { idList, loadModules, saveModules } from '../modules/settings.js';
 import { isAdminOrModerator } from '../utils/modCheck.js';
+import { v2 } from '../utils/v2.js';
 
 function staffRoleIds(guildId) {
   const modules = loadModules(guildId);
@@ -18,10 +18,6 @@ function staffRoleIds(guildId) {
 
 export function ticketPanelPayload(guildId) {
   const tickets = loadModules(guildId).tickets;
-  const embed = new EmbedBuilder()
-    .setTitle(tickets.title || 'Pagalba')
-    .setDescription(tickets.description || 'Pasirinkite kategoriją.')
-    .setColor(0x6b4eff);
 
   // One button per ticket category (Discord allows 5 rows × 5 buttons).
   const buttons = (tickets.subcategories || []).slice(0, 25).map((item) =>
@@ -42,7 +38,9 @@ export function ticketPanelPayload(guildId) {
   for (let i = 0; i < buttons.length; i += 5) {
     rows.push(new ActionRowBuilder().addComponents(buttons.slice(i, i + 5)));
   }
-  return { embeds: [embed], components: rows };
+  return v2([`## ${tickets.title || 'Pagalba'}`, tickets.description || 'Pasirinkite kategoriją.', ...rows], {
+    color: 0x6b4eff,
+  });
 }
 
 export const TICKET_OPEN_PREFIX = 'ticket_open:';
@@ -54,6 +52,38 @@ export async function sendTicketPanel(guild, channelId) {
     throw new Error('Pasirink teksto kanalą.');
   }
   await channel.send(ticketPanelPayload(guild.id));
+}
+
+/**
+ * First-time setup from the panel: a "Tickets" category for new tickets, and a channel with the
+ * open-ticket message inside `parentId`. All or nothing: a failure removes what was created.
+ * @param {import('discord.js').Guild} guild
+ * @param {string} parentId Existing category for the channel, or '' for none
+ */
+export async function setupTickets(guild, parentId) {
+  if (parentId && guild.channels.cache.get(parentId)?.type !== ChannelType.GuildCategory) {
+    throw new Error('Tokios kategorijos serveryje nėra.');
+  }
+  const created = [];
+  try {
+    const category = await guild.channels.create({ name: 'Tickets', type: ChannelType.GuildCategory });
+    created.push(category);
+    const channel = await guild.channels.create({
+      name: 'tiketai',
+      type: ChannelType.GuildText,
+      parent: parentId || null,
+    });
+    created.push(channel);
+    await channel.send(ticketPanelPayload(guild.id));
+    const { tickets } = loadModules(guild.id);
+    return saveModules(
+      { tickets: { ...tickets, enabled: true, categoryId: category.id, panelChannelId: channel.id } },
+      guild.id,
+    );
+  } catch (err) {
+    for (const item of created) await item.delete('Tiketų paruošimas nepavyko').catch(() => {});
+    throw err;
+  }
 }
 
 export async function openTicket(interaction, categoryId) {
@@ -123,20 +153,16 @@ export async function openTicket(interaction, categoryId) {
     ],
   );
 
-  const embed = new EmbedBuilder()
-    .setTitle('Naujas tiketas')
-    .setDescription(`**Narys:** ${interaction.user}\n**Kategorija:** ${category?.name || 'Bendra'}`)
-    .setColor(0x57f287);
-
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('ticket_close').setLabel('Uždaryti').setStyle(ButtonStyle.Danger),
   );
 
-  const sent = await channel.send({
-    content: `${interaction.user}`,
-    embeds: [embed],
-    components: [row],
-  });
+  const sent = await channel.send(
+    v2(['## Naujas tiketas', `**Narys:** ${interaction.user}\n**Kategorija:** ${category?.name || 'Bendra'}`, row], {
+      color: 0x57f287,
+      allowedMentions: { parse: [], users: [interaction.user.id] },
+    }),
+  );
 
   logTicketMessage(ticketId, {
     id: interaction.client.user.id,
@@ -203,7 +229,7 @@ export async function closeTicketFromPanel(guild, ticketId, user) {
   if (!ticket) return false;
   const channel = guild.channels.cache.get(String(ticket.channel_id));
   if (channel?.isTextBased()) {
-    await channel.send(`Tiketą uždarė **${user.globalName || user.username}** per Solidus panelę.`).catch(() => {});
+    await channel.send(v2([`Tiketą uždarė **${user.globalName || user.username}** per Solidus panelę.`])).catch(() => {});
   }
   await finishTicket(guild, ticket, user);
   return true;
@@ -217,9 +243,9 @@ export async function claimTicketFromPanel(guild, ticketId, user) {
   runSql(`UPDATE support_tickets SET claimed_by_id = ?, claimed_by_name = ? WHERE id = ?`, [user.id, name, ticket.id]);
   const text = `Tiketą perėmė **${name}**.`;
   const channel = guild.channels.cache.get(String(ticket.channel_id));
-  // A message sent in the channel is logged by the messageCreate handler; log directly only if it can't be sent.
-  const sent = channel?.isTextBased() ? await channel.send(text).catch(() => null) : null;
-  if (!sent) logTicketMessage(Number(ticket.id), { id: user.id, username: name, bot: false }, text);
+  if (channel?.isTextBased()) await channel.send(v2([text])).catch(() => {});
+  // The messageCreate handler can't log it: a V2 message has no content.
+  logTicketMessage(Number(ticket.id), { id: user.id, username: name, bot: false }, text);
   return true;
 }
 

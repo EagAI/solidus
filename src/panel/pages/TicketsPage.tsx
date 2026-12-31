@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { loadPanelModules, savePanelModules, type PanelModules } from "../data/modules";
 import { PanelCard, PanelPageHeader, PanelSelect, PanelToast, PanelToggle } from "../components/ui";
+import { GuildPicker } from "../components/GuildPicker";
 import { panelFetch, useGuildInfo } from "../data/api";
 import TicketsHistory from "./TicketsHistory";
 import "./TicketsHistory.css";
@@ -23,7 +24,11 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
   const [toast, setToast] = useState<string | null>(null);
   const [subName, setSubName] = useState("");
   const [sending, setSending] = useState(false);
-  const { info, error: guildError } = useGuildInfo();
+  const guild = useGuildInfo();
+  const { info, error: guildError, reload } = guild;
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupParent, setSetupParent] = useState("");
+  const [settingUp, setSettingUp] = useState(false);
 
   useEffect(() => {
     loadPanelModules().then(setModules);
@@ -48,6 +53,42 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
     setModules(next);
     await savePanelModules(next);
     showToast("Tiketų nustatymai išsaugoti");
+  }
+
+  const exists = (id: string) => Boolean(info?.channels.some((c) => c.id === id));
+  // Someone who set only a category may post the message with /ticket, so don't nag them once it is on.
+  const needsSetup =
+    tickets.enabled && info !== null && !exists(tickets.categoryId) && !exists(tickets.panelChannelId);
+
+  function toggleTickets() {
+    if (!modules) return;
+    if (!tickets.enabled && !exists(tickets.panelChannelId)) {
+      setSetupOpen((open) => !open);
+      return;
+    }
+    setSetupOpen(false);
+    void save({ ...modules, tickets: { ...tickets, enabled: !tickets.enabled } });
+  }
+
+  /** The bot creates the channel and category, posts the message and turns tickets on. */
+  async function runSetup() {
+    if (!modules) return;
+    setSettingUp(true);
+    try {
+      await savePanelModules(modules);
+      const data = await panelFetch<{ tickets: PanelModules["tickets"] }>("/api/tickets/setup", {
+        method: "POST",
+        body: JSON.stringify({ categoryId: setupParent }),
+      });
+      await reload();
+      patch(data.tickets);
+      setSetupOpen(false);
+      showToast("Tiketai paruošti ir įjungti");
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setSettingUp(false);
+    }
   }
 
   /** Save first so the posted message uses the text and categories shown here. */
@@ -120,7 +161,8 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
     <div className="panel-page">
       <PanelPageHeader title={COPY[section].title} lead={COPY[section].lead} />
 
-      {section === "nustatymai" ? (
+      {/* The menu opens the ticket list first, so tickets can be turned on and set up from there too. */}
+      {section === "nustatymai" || !tickets.enabled || needsSetup ? (
         <>
           <PanelCard>
             <div className="panel-list-item">
@@ -130,12 +172,47 @@ export default function TicketsPage({ section }: { section: TicketSection }) {
               </div>
               <PanelToggle
                 on={tickets.enabled}
-                onToggle={() => save({ ...modules, tickets: { ...tickets, enabled: !tickets.enabled } })}
+                onToggle={toggleTickets}
                 label="Tiketai"
               />
             </div>
           </PanelCard>
 
+          {setupOpen || needsSetup ? (
+            <PanelCard title="Tiketų paruošimas">
+              <div className="panel-form">
+                <p className="ticket-settings__hint">
+                  Pasirink, kurioje kategorijoje sukurti kanalą „tiketai“. Botas į jį įdės žinutę su
+                  mygtukais, sukurs atskirą kategoriją „Tickets“ naujiems tiketams ir ją iškart parinks.
+                </p>
+                <div className="panel-field">
+                  <label htmlFor="ticket-setup">Kategorija tiketų kanalui</label>
+                  <GuildPicker
+                    id="ticket-setup"
+                    guild={guild}
+                    kind="category"
+                    label="Kategorija tiketų kanalui"
+                    value={setupParent}
+                    disabled={settingUp}
+                    onChange={setSetupParent}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="panel-btn panel-btn--primary"
+                  disabled={!info || settingUp}
+                  onClick={() => void runSetup()}
+                >
+                  {settingUp ? "Kuriama…" : "Sukurti ir įjungti"}
+                </button>
+              </div>
+            </PanelCard>
+          ) : null}
+        </>
+      ) : null}
+
+      {section === "nustatymai" ? (
+        <>
           <PanelCard title="Skydelio tekstas">
             <div className="panel-form">
               <div className="panel-field">

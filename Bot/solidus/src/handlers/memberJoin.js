@@ -1,8 +1,6 @@
-import { AttachmentBuilder } from 'discord.js';
 import { guildChannel } from '../utils/guildChannel.js';
 import { restoreMemberRoles } from '../services/roleMemory.js';
-import { buildWelcomeBanner } from '../utils/welcomeBanner.js';
-import { buildWelcomeCard } from '../utils/welcomeCard.js';
+import { buildEntrancePayload } from '../utils/entranceStyles.js';
 import { loadModules } from '../modules/settings.js';
 import { logConsole, logError, logWarn } from '../utils/logger.js';
 
@@ -36,16 +34,10 @@ async function sendWelcomeBanner(client, member) {
     return;
   }
 
-  const banner =
-    modules.entrance.style === 'card'
-      ? await buildWelcomeCard(member)
-      : await buildWelcomeBanner(member);
-  const attachment = new AttachmentBuilder(banner, { name: 'sveikinimas.png' });
-
-  await channel.send({ files: [attachment] });
+  await channel.send(await buildEntrancePayload(member, modules.entrance));
   logConsole(
     'memberJoin',
-    `**${member.user.tag}**\n<@${member.id}>\n\nSveikinimo banneris → <#${channel.id}>`,
+    `**${member.user.tag}**\n<@${member.id}>\n\nSveikinimas (${modules.entrance.style}) → <#${channel.id}>`,
   );
 }
 

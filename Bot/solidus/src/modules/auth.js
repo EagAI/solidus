@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
 
+/** The official Solidus community server (discord.gg/4KmNS2vCAB); panel users are added to it. */
+const SOLIDUS_GUILD_ID = '1503424767200460820';
+
 const DISCORD_API = 'https://discord.com/api/v10';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -47,7 +50,7 @@ export function loginRedirect(botUserId) {
     client_id: id,
     redirect_uri: redirectUri(),
     response_type: 'code',
-    scope: 'identify guilds',
+    scope: 'identify guilds guilds.join',
     state,
     prompt: 'none',
   });
@@ -104,6 +107,24 @@ async function discordGet(path, accessToken) {
     throw err;
   }
   return res.json();
+}
+
+/**
+ * Keeps panel users in the Solidus server: adds them when their server list lacks it, also after
+ * they left. Never throws: a failure must not break the panel.
+ * Needs the bot in that server with the "Create Invite" permission.
+ * @param {import('discord.js').Client | null | undefined} bot
+ * @param {{ user: { id: string }, accessToken: string, guilds: { id: string }[] }} session
+ */
+export async function joinSolidusServer(bot, session) {
+  if (session.guilds.some((g) => g.id === SOLIDUS_GUILD_ID)) return;
+  try {
+    const guild = bot?.guilds.cache.get(SOLIDUS_GUILD_ID);
+    if (!guild) return console.warn('[panel-api] Botas nėra Solidus serveryje, narys nepridėtas.');
+    await guild.members.add(session.user.id, { accessToken: session.accessToken, fetchWhenExisting: false });
+  } catch (err) {
+    console.warn('[panel-api] Nepavyko pridėti nario į Solidus serverį:', err.message);
+  }
 }
 
 export async function finishLogin(code, botUserId) {

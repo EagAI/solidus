@@ -1,6 +1,22 @@
 import { useEffect, useState } from "react";
 import { loadPanelModules, savePanelModules, type PanelModules } from "../data/modules";
 import { PanelCard, PanelToast } from "../components/ui";
+import { StyleChoices } from "../components/StyleChoices";
+import orange from "../../assets/levels/orange.webp";
+import poster from "../../assets/levels/poster.webp";
+import solidus from "../../assets/levels/solidus.webp";
+import ticket from "../../assets/levels/ticket.webp";
+
+/**
+ * Same ids as LEVEL_STYLES in Bot/solidus/src/modules/settings.js. Images are real bot output:
+ * Bot/solidus/scripts/level-previews.mjs. `photo`: an own background can be used.
+ */
+const STYLES: { id: PanelModules["levels"]["style"]; label: string; image: string; photo?: boolean }[] = [
+  { id: "solidus", label: "Solidus", image: solidus, photo: true },
+  { id: "orange", label: "Oranžinė", image: orange, photo: true },
+  { id: "ticket", label: "Bilietas", image: ticket },
+  { id: "poster", label: "Plakatas", image: poster },
+];
 
 export default function LevelsLook() {
   const [modules, setModules] = useState<PanelModules | null>(null);
@@ -12,6 +28,7 @@ export default function LevelsLook() {
 
   if (!modules) return null;
 
+  const hasPhoto = STYLES.find((s) => s.id === modules.levels.style)?.photo;
   const accent = /^#[0-9a-fA-F]{6}$/.test(modules.leaderboard.accent)
     ? modules.leaderboard.accent
     : "#f26522";
@@ -25,35 +42,49 @@ export default function LevelsLook() {
 
   return (
     <>
-      <PanelCard title="Lygio kortelės fonas">
-        <div className="panel-field">
-          <label htmlFor="lvl-bg">Nuotraukos URL (jpg, png, webp)</label>
-          <input
-            id="lvl-bg"
-            className="panel-input"
-            value={modules.levels.backgroundUrl}
-            placeholder="https://..."
-            onChange={(e) =>
-              setModules({
-                ...modules,
-                levels: { ...modules.levels, backgroundUrl: e.target.value },
-              })
-            }
-          />
-        </div>
-        {modules.levels.backgroundUrl ? (
-          <img
-            src={modules.levels.backgroundUrl}
-            alt="Lygio fono peržiūra"
-            style={{
-              marginTop: 12,
-              width: "100%",
-              maxHeight: 160,
-              objectFit: "cover",
-              borderRadius: 12,
-              border: "1px solid var(--panel-line)",
-            }}
-          />
+      <StyleChoices
+        label="Lygio kortelės stilius"
+        value={modules.levels.style}
+        onChange={(style) => setModules({ ...modules, levels: { ...modules.levels, style } })}
+        options={STYLES.map((style) => ({ ...style, preview: <img src={style.image} alt="" /> }))}
+      />
+
+      <PanelCard title="Lygio kortelė">
+        <p className="levels__lead">
+          Šis stilius naudojamas komandai /lygis ir pranešimui apie naują lygį.
+        </p>
+        {hasPhoto ? (
+          <>
+            <div className="panel-field">
+              <label htmlFor="lvl-bg">Fono nuotraukos URL (nebūtina)</label>
+              <input
+                id="lvl-bg"
+                className="panel-input"
+                value={modules.levels.backgroundUrl}
+                placeholder="https://..."
+                onChange={(e) =>
+                  setModules({
+                    ...modules,
+                    levels: { ...modules.levels, backgroundUrl: e.target.value },
+                  })
+                }
+              />
+            </div>
+            {modules.levels.backgroundUrl ? (
+              <img
+                src={modules.levels.backgroundUrl}
+                alt="Lygio fono peržiūra"
+                style={{
+                  marginTop: 12,
+                  width: "100%",
+                  maxHeight: 160,
+                  objectFit: "cover",
+                  borderRadius: 12,
+                  border: "1px solid var(--panel-line)",
+                }}
+              />
+            ) : null}
+          </>
         ) : null}
         <button
           type="button"
@@ -61,7 +92,7 @@ export default function LevelsLook() {
           style={{ marginTop: 12 }}
           onClick={() => save(modules)}
         >
-          Išsaugoti foną
+          Išsaugoti
         </button>
       </PanelCard>
 
@@ -105,7 +136,7 @@ export default function LevelsLook() {
             padding: "12px 14px",
           }}
         >
-          {["kai#88", "mira#1200", "nova#4421"].map((name, i) => (
+          {["Vardas 1", "Vardas 2", "Vardas 3"].map((name, i) => (
             <div
               key={name}
               style={{

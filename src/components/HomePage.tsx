@@ -21,7 +21,7 @@ const MORE_FEATURES = [
   { title: "Tiketai", text: "Privatus kanalas kiekvienam klausimui, istorija panelėje." },
   { title: "Moderavimas", text: "Ban, kick, timeout ir purge viena komanda, žinučių logai." },
   { title: "Automatika", text: "Pasveikinimai, autorolė, voice kambariai, YouTube." },
-  { title: "Giveaway", text: "Prizas ir trukmė per formą, perrinkimas viena komanda." },
+  { title: "Giveaway", text: "Kortelė su prizu ir laimėtojais, vieną laimėtoją galima pakeisti." },
 ] as const;
 
 /** Honest facts instead of made-up audience numbers. */

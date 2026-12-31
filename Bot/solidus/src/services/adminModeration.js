@@ -2,6 +2,7 @@ import { MessageFlags } from 'discord.js';
 import { isModerator } from '../utils/modCheck.js';
 import { formatDurationLt, parseDurationMs } from '../utils/durationParse.js';
 import { logError, logInfo } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
 import { addModCase, listModCases, removeWarning } from '../modules/modCasesDb.js';
 
 /**
@@ -143,10 +144,11 @@ export async function handleAdminBomb(interaction) {
 
     const channel = interaction.channel;
     if (channel?.isTextBased() && !channel.isDMBased()) {
-      await channel.send({
-        content: `<@${interaction.user.id}> nubombino <@${targetUser.id}>`,
-        allowedMentions: { users: [interaction.user.id, targetUser.id] },
-      });
+      await channel.send(
+        v2([`<@${interaction.user.id}> nubombino <@${targetUser.id}>`], {
+          allowedMentions: { users: [interaction.user.id, targetUser.id] },
+        }),
+      );
     }
 
     logInfo(
@@ -255,7 +257,7 @@ export async function handleAdminWarn(interaction) {
   const total = listModCases(interaction.guildId, { userId: targetUser.id, action: 'warn' }).length;
 
   const dmSent = await targetUser
-    .send(`Gavai įspėjimą serveryje **${interaction.guild.name}**.\nPriežastis: ${reasonText}`)
+    .send(v2([`Gavai įspėjimą serveryje **${interaction.guild.name}**.\nPriežastis: ${reasonText}`]))
     .then(() => true)
     .catch(() => false);
 

@@ -1,22 +1,20 @@
+import { randomInt } from 'node:crypto';
 import {
   ActionRowBuilder,
   AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
-  formatEmoji,
+  ChannelType,
+  OverwriteType,
+  PermissionFlagsBits,
 } from 'discord.js';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import {
-  THEME_ACCENT_COLOR,
-  VERIFY_BULLET_EMOJI_ANIMATED,
-  VERIFY_BULLET_EMOJI_ID,
-  VERIFY_BULLET_EMOJI_NAME,
-} from '../constants.js';
 import { loadModules } from '../modules/settings.js';
-import { guildChannel } from '../utils/guildChannel.js';
+import {
+  deleteGiveawayImage,
+  renderGiveawayCard,
+  renderWinnerCard,
+  saveGiveawayImage,
+} from '../utils/giveawayCard.js';
 import {
   getGiveaway,
   loadGiveawayData,
@@ -24,55 +22,19 @@ import {
   saveGiveaway,
 } from '../utils/giveawayStore.js';
 import { logConsole, logError, logInfo } from '../utils/logger.js';
+import { LINE, v2 } from '../utils/v2.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_GIVEAWAY_IMAGE_NAME = 'giveaway.png';
-const DEFAULT_GIVEAWAY_IMAGE_PATH = path.join(__dirname, '..', 'img', DEFAULT_GIVEAWAY_IMAGE_NAME);
+/** @typedef {import('../utils/giveawayStore.js').GiveawayRecord} GiveawayRecord */
 
-export const GIVEAWAY_MODAL_ID = 'giveaway:create';
 export const GIVEAWAY_ENTER_PREFIX = 'giveaway:enter:';
+export const GIVEAWAY_CLOSE_ID = 'giveaway:close';
+export const GIVEAWAY_ADD_ID = 'giveaway:add';
 
-const GIVEAWAY_HEADER = '🎁 **Naujas giveaway!**';
+const CARD_NAME = 'giveaway.png';
+const WINNER_NAME = 'laimetojas.png';
 
-/** @param {boolean} [ended] */
-export function buildGiveawayContent(ended = false) {
-  const header = ended ? '🎁 ~~**Naujas giveaway!**~~' : GIVEAWAY_HEADER;
-  return `@everyone ${header}`;
-}
-
-export const giveawayAllowedMentions = { parse: ['everyone'] };
-
-const BULLET = formatEmoji({
-  id: VERIFY_BULLET_EMOJI_ID,
-  name: VERIFY_BULLET_EMOJI_NAME,
-  animated: VERIFY_BULLET_EMOJI_ANIMATED,
-});
-
-/** @param {string} text */
-function bulletLine(text) {
-  return `${BULLET} ${text}`;
-}
-
-/** @param {string | null | undefined} imageUrl */
-function resolveEmbedImageUrl(imageUrl) {
-  if (imageUrl) return imageUrl;
-  return `attachment://${DEFAULT_GIVEAWAY_IMAGE_NAME}`;
-}
-
-/** @param {string | null | undefined} imageUrl */
-function buildGiveawayFiles(imageUrl) {
-  if (imageUrl) return [];
-  if (!fs.existsSync(DEFAULT_GIVEAWAY_IMAGE_PATH)) return [];
-  return [new AttachmentBuilder(DEFAULT_GIVEAWAY_IMAGE_PATH, { name: DEFAULT_GIVEAWAY_IMAGE_NAME })];
-}
-
-/** @param {import('../utils/giveawayStore.js').GiveawayRecord} giveaway */
-function buildGiveawayMessageParts(giveaway) {
-  return {
-    embeds: [buildGiveawayEmbed(giveaway)],
-    files: buildGiveawayFiles(giveaway.imageUrl),
-  };
-}
+/** Entries come in bursts: the card is redrawn at most this often. */
+const REFRESH_MS = 3000;
 
 /** @type {Map<string, ReturnType<typeof setTimeout>>} */
 const endTimers = new Map();
@@ -80,78 +42,193 @@ const endTimers = new Map();
 /** Node/browser setTimeout max (~24.8 d.) — didesnė trukmė kitaip suveikia iškart */
 const MAX_SETTIMEOUT_MS = 2_147_483_647;
 
+/** Name and avatar for a card, also for someone who left the server. */
+async function profile(guild, userId) {
+  const member = await guild.members.fetch(userId).catch(() => null);
+  const user = member?.user ?? (await guild.client.users.fetch(userId).catch(() => null));
+  return {
+    name: member?.displayName ?? user?.displayName ?? 'Nežinomas',
+    username: user?.username ?? userId,
+    avatarUrl:
+      (member ?? user)?.displayAvatarURL({ extension: 'png', size: 512 }) ??
+      'https://cdn.discordapp.com/embed/avatars/0.png',
+  };
+}
+
+/** `ping` is 'everyone', a role ID, or '' for nobody. */
+function pingText({ ping }) {
+  if (ping === 'everyone') return '@everyone';
+  return ping ? `<@&${ping}>` : '';
+}
+
+/** @param {GiveawayRecord} giveaway @param {import('discord.js').Guild} guild */
+export async function buildGiveawayMessage(giveaway, guild) {
+  const { id, ended, ping } = giveaway;
+  const files = [];
+  let details = '';
+  try {
+    const winners = await Promise.all(
+      giveaway.winners.map(async (w) => ({ ...(await profile(guild, w.userId)), rerolled: w.rerolled })),
+    );
+    files.push(new AttachmentBuilder(await renderGiveawayCard(giveaway, winners), { name: CARD_NAME }));
+  } catch (e) {
+    // The giveaway must work without its picture too.
+    logError('giveaway', 'Nepavyko nupiešti giveaway kortelės', e);
+    const won = giveaway.winners.filter((w) => !w.rerolled).map((w) => `<@${w.userId}>`);
+    details = [
+      `**Prizas:** ${giveaway.reward}`,
+      `**Laimėtojų:** ${giveaway.winnerCount} · **Dalyviai:** ${giveaway.entries.length}`,
+      ended && `**Laimėtojai:** ${won.join(', ') || 'dalyvių nebuvo'}`,
+      `**${ended ? 'Baigėsi' : 'Baigiasi'}:** <t:${Math.floor(giveaway.endsAt / 1000)}:f>`,
+      giveaway.description,
+    ].filter(Boolean).join('\n');
+  }
+  const terms = [
+    giveaway.requiredRoleId && `reikia rolės <@&${giveaway.requiredRoleId}>`,
+    giveaway.requiredLevel && `nuo ${giveaway.requiredLevel} lygio`,
+  ].filter(Boolean);
+
+  return v2(
+    [
+      `-# GIVEAWAY${ended ? ' · BAIGĖSI' : ''}\n## ${giveaway.title}`,
+      files.length ? { image: `attachment://${CARD_NAME}` } : details,
+      !ended && terms.length > 0 && `-# Sąlygos: ${terms.join(' · ')}`,
+      !ended &&
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId(`${GIVEAWAY_ENTER_PREFIX}${id}`)
+            .setLabel('Dalyvauti')
+            .setStyle(ButtonStyle.Secondary),
+        ),
+    ],
+    {
+      ping: pingText(giveaway),
+      files,
+      allowedMentions: ping === 'everyone' ? { parse: ['everyone'] } : { parse: [], roles: ping ? [ping] : [] },
+    },
+  );
+}
+
+/** @param {'won' | 'new' | 'out'} kind see renderWinnerCard */
+async function winnerCard(giveaway, userId, kind, guild) {
+  try {
+    const png = await renderWinnerCard(giveaway, await profile(guild, userId), kind);
+    return [new AttachmentBuilder(png, { name: WINNER_NAME })];
+  } catch (e) {
+    logError('giveaway', 'Nepavyko nupiešti laimėtojo kortelės', e);
+    return [];
+  }
+}
+
+/** One post per winner. A replaced winner's post is edited to 'out'. */
+async function buildWinnerPost(giveaway, { userId, prizeChannelId }, kind, guild) {
+  const files = await winnerCard(giveaway, userId, kind, guild);
+  const text =
+    kind === 'out'
+      ? `~~<@${userId}> laimėjo **${giveaway.reward}**~~\n-# Laimėtojas pakeistas (reroll)`
+      : [
+          `## <@${userId}> tu laimėjai **${giveaway.reward}**!`,
+          kind === 'new' && '-# Naujas laimėtojas po reroll',
+          prizeChannelId && `-# Prizą atsiimk čia: <#${prizeChannelId}>`,
+        ].filter(Boolean).join('\n');
+  return v2([text, files.length > 0 && { image: `attachment://${WINNER_NAME}` }], {
+    files,
+    allowedMentions: { parse: [], users: kind === 'out' ? [] : [userId] },
+  });
+}
+
 /**
- * @param {import('../utils/giveawayStore.js').GiveawayRecord} giveaway
+ * Private channel for the winner to claim the prize; administrators see it anyway.
+ * @returns {Promise<string | null>} null when turned off or it could not be created: the giveaway goes on
  */
-export function buildGiveawayEmbed(giveaway) {
-  const embed = new EmbedBuilder()
-    .setColor(giveaway.ended ? 0x95a5a6 : THEME_ACCENT_COLOR)
-    .setTitle(giveaway.title)
-    .setTimestamp(giveaway.endsAt)
-    .setImage(resolveEmbedImageUrl(giveaway.imageUrl));
-
-  const lines = [
-    bulletLine(`**Organizatorius:** <@${giveaway.hostId}>`),
-    bulletLine(`**Laimėtojai:** ${giveaway.winnerCount}`),
-    bulletLine(`**Dalyviai:** ${giveaway.entries.length}`),
-  ];
-
-  if (giveaway.ended) {
-    lines.push(
-      bulletLine(
-        `**Rezultatas:** ${
-          giveaway.winners.length
-            ? giveaway.winners.map((id) => `<@${id}>`).join(', ')
-            : 'Nėra dalyvių'
-        }`,
+async function openPrizeChannel(giveaway, userId, guild) {
+  const { prizeCategoryId } = loadModules(guild.id).giveaway;
+  if (guild.channels.cache.get(prizeCategoryId)?.type !== ChannelType.GuildCategory) return null;
+  let channel;
+  try {
+    const { ViewChannel, SendMessages, ReadMessageHistory, AttachFiles, ManageChannels } = PermissionFlagsBits;
+    const talk = [ViewChannel, SendMessages, ReadMessageHistory, AttachFiles];
+    channel = await guild.channels.create({
+      name: `laimetojas-${(await profile(guild, userId)).username}`.slice(0, 90),
+      type: ChannelType.GuildText,
+      parent: prizeCategoryId,
+      permissionOverwrites: [
+        { id: guild.id, type: OverwriteType.Role, deny: [ViewChannel] },
+        { id: userId, type: OverwriteType.Member, allow: talk },
+        { id: guild.client.user.id, type: OverwriteType.Member, allow: [...talk, ManageChannels] },
+      ],
+    });
+    const files = await winnerCard(giveaway, userId, 'won', guild);
+    await channel.send(
+      v2(
+        [
+          `## Sveikiname, <@${userId}>!\nTu laimėjai **${giveaway.reward}** giveaway **${giveaway.title}**.`,
+          files.length > 0 && { image: `attachment://${WINNER_NAME}` },
+          giveaway.description && `**Aprašymas**\n${giveaway.description}`,
+          '-# Parašyk čia – administracija padės atsiimti prizą. Šį kanalą matai tik tu ir administracija.',
+          LINE,
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId(GIVEAWAY_ADD_ID).setLabel('Pridėti narį').setStyle(ButtonStyle.Secondary),
+            new ButtonBuilder().setCustomId(GIVEAWAY_CLOSE_ID).setLabel('Uždaryti kanalą').setStyle(ButtonStyle.Secondary),
+          ),
+        ],
+        { files, allowedMentions: { parse: [], users: [userId] } },
       ),
     );
-  } else {
-    const ts = Math.floor(giveaway.endsAt / 1000);
-    lines.push(bulletLine(`**Baigiasi:** <t:${ts}:R> (<t:${ts}:f>)`));
+    return channel.id;
+  } catch (e) {
+    logError('giveaway', 'Nepavyko sukurti prizo kanalo', e);
+    await channel?.delete('Prizo kanalo paruošimas nepavyko').catch(() => {});
+    return null;
   }
-
-  const parts = [];
-  if (giveaway.description) parts.push(giveaway.description);
-  parts.push(lines.join('\n'));
-
-  embed.setDescription(parts.join('\n\n').slice(0, 4096));
-  return embed;
 }
 
-/**
- * @param {string} giveawayId
- * @param {boolean} [ended]
- */
-export function buildEnterButton(giveawayId, ended = false) {
-  const button = new ButtonBuilder()
-    .setCustomId(`${GIVEAWAY_ENTER_PREFIX}${giveawayId}`)
-    .setDisabled(ended);
-
-  if (ended) {
-    button.setLabel('Baigėsi').setStyle(ButtonStyle.Secondary);
-  } else {
-    button.setLabel('Dalyvauti').setEmoji('🎉').setStyle(ButtonStyle.Success);
-  }
-
-  return new ActionRowBuilder().addComponents(button);
+/** Opens the prize channel, posts the winner and remembers both. */
+async function announceWinner(giveaway, userId, kind, channel) {
+  const prizeChannelId = await openPrizeChannel(giveaway, userId, channel.guild);
+  const save = (partial) =>
+    mutateGiveaway(giveaway.id, (g) => Object.assign(g.winners.find((w) => w.userId === userId), partial));
+  // Saved before posting, so the channel is not lost if the post fails.
+  if (prizeChannelId) save({ prizeChannelId });
+  const post = await channel.send(await buildWinnerPost(giveaway, { userId, prizeChannelId }, kind, channel.guild));
+  save({ postId: post.id });
 }
 
-/**
- * @param {string[]} entries
- * @param {number} count
- * @param {string[]} [exclude]
- */
-export function pickWinners(entries, count, exclude = []) {
-  const excludeSet = new Set(exclude);
-  let pool = [...new Set(entries)].filter((id) => !excludeSet.has(id));
-  if (!pool.length) pool = [...new Set(entries)];
-
+/** Unbiased random pick. */
+export function pickWinners(entries, count) {
+  const pool = [...new Set(entries)];
   for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomInt(i + 1);
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, Math.min(count, pool.length));
+  return pool.slice(0, count);
+}
+
+const newWinner = (userId) => ({ userId, rerolled: false, postId: null, prizeChannelId: null });
+
+async function giveawayChannel(client, giveaway) {
+  const channel = await client.channels.fetch(giveaway.channelId).catch(() => null);
+  return channel?.isTextBased() ? channel : null;
+}
+
+/** Redraws the giveaway's message from what is stored now. */
+export async function refreshGiveawayMessage(client, giveawayId) {
+  const channel = await giveawayChannel(client, getGiveaway(giveawayId) ?? {});
+  const message = await channel?.messages.fetch(getGiveaway(giveawayId).messageId).catch(() => null);
+  if (!message) return;
+  await message.edit(await buildGiveawayMessage(getGiveaway(giveawayId), channel.guild));
+}
+
+/** @type {Set<string>} */
+const pendingRefresh = new Set();
+
+export function queueGiveawayRefresh(client, giveawayId) {
+  if (pendingRefresh.has(giveawayId)) return;
+  pendingRefresh.add(giveawayId);
+  setTimeout(() => {
+    pendingRefresh.delete(giveawayId);
+    refreshGiveawayMessage(client, giveawayId).catch((e) => logError('giveaway', 'Nepavyko atnaujinti giveaway', e));
+  }, REFRESH_MS);
 }
 
 /**
@@ -162,94 +239,67 @@ export async function endGiveaway(client, giveawayId) {
   const giveaway = getGiveaway(giveawayId);
   if (!giveaway || giveaway.ended) return null;
 
+  // Stored before anything is sent, so it can't be drawn twice.
   const winners = pickWinners(giveaway.entries, giveaway.winnerCount);
-
-  mutateGiveaway(giveawayId, (g) => {
+  const updated = mutateGiveaway(giveawayId, (g) => {
     g.ended = true;
-    g.winners = winners;
+    g.winners = winners.map(newWinner);
   });
-
-  const updated = getGiveaway(giveawayId);
-  if (!updated) return null;
-
-  try {
-    const channel = await client.channels.fetch(updated.channelId);
-    if (channel?.isTextBased()) {
-      const message = await channel.messages.fetch(updated.messageId);
-      const parts = buildGiveawayMessageParts(updated);
-      await message.edit({
-        content: buildGiveawayContent(true),
-        embeds: parts.embeds,
-        files: parts.files,
-        components: [buildEnterButton(giveawayId, true)],
-        allowedMentions: giveawayAllowedMentions,
-      });
-
-      const winText =
-        winners.length > 0
-          ? `🎉 Sveikiname ${winners.map((id) => `<@${id}>`).join(', ')}!`
-          : 'Giveaway baigtas — dalyvių nebuvo.';
-
-      await channel.send({
-        content: `**${updated.title}** baigtas.\n${winText}`,
-        allowedMentions: { users: winners },
-      });
-    }
-  } catch (e) {
-    logError('giveaway', `Nepavyko atnaujinti giveaway ${giveawayId}`, e);
-  }
-
   clearGiveawayTimer(giveawayId);
-  logInfo('giveaway', `Baigtas giveaway **${updated.title}** — ${winners.length} laimėtojai`);
+
+  await refreshGiveawayMessage(client, giveawayId).catch((e) =>
+    logError('giveaway', `Nepavyko atnaujinti giveaway ${giveawayId}`, e),
+  );
+  const channel = await giveawayChannel(client, updated);
+  for (const userId of channel ? winners : []) {
+    await announceWinner(updated, userId, 'won', channel).catch((e) =>
+      logError('giveaway', `Nepavyko paskelbti laimėtojo ${userId}`, e),
+    );
+  }
+  logInfo('giveaway', `Baigtas giveaway **${updated.title}**. Laimėjo: ${winners.map((id) => `<@${id}>`).join(', ') || '—'}`);
   return updated;
 }
 
 /**
+ * Replaces one winner with a participant who has not won yet; the others stay.
  * @param {import('discord.js').Client} client
  * @param {string} giveawayId
- * @returns {Promise<{ giveaway: import('../utils/giveawayStore.js').GiveawayRecord, winners: string[] } | { error: string }>}
+ * @param {string} oldId
+ * @returns {Promise<{ newId: string } | { error: string }>}
  */
-export async function rerollGiveaway(client, giveawayId) {
+export async function rerollWinner(client, giveawayId, oldId) {
   const giveaway = getGiveaway(giveawayId);
-  if (!giveaway) return { error: 'Giveaway nerastas.' };
-  if (!giveaway.ended) return { error: 'Giveaway dar nebaigtas — naudok `/giveaway end`.' };
-  if (!giveaway.entries.length) return { error: 'Nėra dalyvių — reroll neįmanomas.' };
+  if (!giveaway?.ended) return { error: 'Giveaway dar nebaigtas.' };
+  const old = giveaway.winners.find((w) => w.userId === oldId);
+  if (!old || old.rerolled) return { error: 'Šis laimėtojas jau pakeistas.' };
 
-  const winners = pickWinners(giveaway.entries, giveaway.winnerCount, giveaway.winners);
+  const won = new Set(giveaway.winners.map((w) => w.userId));
+  const [newId] = pickWinners(giveaway.entries.filter((id) => !won.has(id)), 1);
+  if (!newId) return { error: 'Nebėra kitų dalyvių, iš kurių būtų galima išrinkti.' };
 
-  mutateGiveaway(giveawayId, (g) => {
-    g.winners = winners;
+  const updated = mutateGiveaway(giveawayId, (g) => {
+    const index = g.winners.findIndex((w) => w.userId === oldId);
+    g.winners[index].rerolled = true;
+    g.winners.splice(index + 1, 0, newWinner(newId));
   });
+  logInfo('giveaway', `Reroll **${updated.title}**: <@${oldId}> → <@${newId}>`);
 
-  const updated = getGiveaway(giveawayId);
-  if (!updated) return { error: 'Nepavyko išsaugoti reroll rezultato.' };
+  const channel = await giveawayChannel(client, updated);
+  if (!channel) return { error: `Naujas laimėtojas <@${newId}>, bet giveaway kanalo nebėra.` };
+  const attempt = (what, promise) => promise.catch((e) => logError('giveaway', `Reroll: ${what}`, e));
 
+  await attempt('giveaway žinutė', refreshGiveawayMessage(client, giveawayId));
+  const oldPost = old.postId && (await channel.messages.fetch(old.postId).catch(() => null));
+  if (oldPost) await attempt('senas postas', buildWinnerPost(updated, old, 'out', channel.guild).then((p) => oldPost.edit(p)));
+  const oldChannel = old.prizeChannelId && channel.guild.channels.cache.get(old.prizeChannelId);
+  if (oldChannel) await attempt('senas prizo kanalas', oldChannel.delete('Giveaway reroll'));
   try {
-    await refreshGiveawayMessage(client, giveawayId);
-
-    const channel = await client.channels.fetch(updated.channelId);
-    if (channel?.isTextBased()) {
-      const winText =
-        winners.length > 0
-          ? `🔄 Nauji laimėtojai: ${winners.map((id) => `<@${id}>`).join(', ')}`
-          : 'Reroll atliktas — laimėtojų nėra.';
-
-      await channel.send({
-        content: `**${updated.title}** — reroll.\n${winText}`,
-        allowedMentions: { users: winners },
-      });
-    }
+    await announceWinner(updated, newId, 'new', channel);
   } catch (e) {
-    logError('giveaway', `Nepavyko reroll giveaway ${giveawayId}`, e);
-    return { error: 'Nepavyko atnaujinti giveaway žinutės.' };
+    logError('giveaway', 'Reroll: naujas laimėtojas', e);
+    return { error: `Naujas laimėtojas <@${newId}>, bet nepavyko jo paskelbti. Patikrink boto teises.` };
   }
-
-  logInfo(
-    'giveaway',
-    `Reroll **${updated.title}** — ${winners.length} laimėtojai: ${winners.map((id) => `<@${id}>`).join(', ') || '—'}`,
-  );
-
-  return { giveaway: updated, winners };
+  return { newId };
 }
 
 /**
@@ -297,87 +347,106 @@ export function clearGiveawayTimer(giveawayId) {
  */
 export function restoreActiveGiveawayTimers(client) {
   for (const giveaway of Object.values(loadGiveawayData().giveaways)) {
-    if (!giveaway.ended) scheduleGiveawayEnd(client, giveaway.id);
+    if (giveaway.ended) continue;
+    scheduleGiveawayEnd(client, giveaway.id);
+    // Entries made just before the restart, and giveaways posted in an older format.
+    queueGiveawayRefresh(client, giveaway.id);
   }
   logConsole('giveaway', 'Aktyvūs giveaway timeriai atkurti.');
 }
 
 /**
- * @param {import('discord.js').Client} client
- * @param {import('discord.js').User} host
- * @param {{
- *   title: string,
- *   description: string,
- *   imageUrl: string | null,
- *   winnerCount: number,
- *   endsAt: number,
- * }} input
+ * Checks what came from the slash command or the panel. Returns the clean input, or `{ error }`.
  * @param {import('discord.js').Guild} guild
+ * @param {Record<string, unknown>} raw
  */
-export async function createGiveaway(client, host, input, guild) {
-  const channel = await guildChannel(guild, loadModules(guild.id).giveaway.channelId);
-  if (!channel?.isTextBased()) {
-    throw new Error('Giveaway kanalas nerastas arba ne tekstinis.');
+export function parseGiveawayInput(guild, raw) {
+  const text = (value, max) => String(value ?? '').trim().slice(0, max);
+  const title = text(raw.title, 240);
+  const reward = text(raw.reward, 1000);
+  if (!title) return { error: 'Įrašyk pavadinimą.' };
+  if (!reward) return { error: 'Įrašyk dovaną.' };
+
+  const winnerCount = Number(raw.winnerCount);
+  if (!Number.isInteger(winnerCount) || winnerCount < 1 || winnerCount > 20) {
+    return { error: 'Laimėtojų skaičius turi būti nuo 1 iki 20.' };
   }
+  const end = validateEndsAt(Number(raw.endsAt));
+  if ('error' in end) return end;
 
-  const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  const endsAt = input.endsAt;
+  const imageUrl = text(raw.imageUrl, 4000) || null;
+  if (imageUrl && (!URL.canParse(imageUrl) || !/^https?:$/.test(new URL(imageUrl).protocol) || imageUrl.length > 2048)) {
+    return { error: 'Nuotraukos nuoroda turi prasidėti http:// arba https://' };
+  }
+  const channel = guild.channels.cache.get(String(raw.channelId ?? ''));
+  if (channel?.type !== ChannelType.GuildText && channel?.type !== ChannelType.GuildAnnouncement) {
+    return { error: 'Pasirink teksto kanalą.' };
+  }
+  const requiredLevel = raw.requiredLevel ? Number(raw.requiredLevel) : null;
+  if (requiredLevel !== null && (!Number.isInteger(requiredLevel) || requiredLevel < 1 || requiredLevel > 9999)) {
+    return { error: 'Lygis turi būti nuo 1 iki 9999.' };
+  }
+  const requiredRoleId = text(raw.requiredRoleId, 30) || null;
+  if (requiredRoleId && !guild.roles.cache.has(requiredRoleId)) return { error: 'Tokios rolės serveryje nėra.' };
+  let ping = text(raw.ping, 30);
+  if (ping === guild.id) ping = 'everyone';
+  if (ping && ping !== 'everyone' && !guild.roles.cache.has(ping)) return { error: 'Tokios rolės serveryje nėra.' };
 
+  return {
+    input: {
+      title,
+      reward,
+      description: text(raw.description, 2000),
+      winnerCount,
+      endsAt: end.endsAt,
+      imageUrl,
+      requiredRoleId: requiredRoleId === guild.id ? null : requiredRoleId,
+      requiredLevel,
+      ping,
+    },
+    channel,
+  };
+}
+
+/**
+ * @param {import('discord.js').Client} client
+ * @param {string} hostId
+ * @param {import('discord.js').TextChannel} channel
+ * @param {NonNullable<ReturnType<typeof parseGiveawayInput>['input']>} input
+ * @returns {Promise<{ record: GiveawayRecord } | { error: string }>}
+ */
+export async function createGiveaway(client, hostId, channel, input) {
   const record = {
-    id,
+    ...input,
+    id: `${Date.now()}${randomInt(1000)}`,
     messageId: '',
     channelId: channel.id,
-    hostId: host.id,
-    title: input.title,
-    description: input.description,
-    imageUrl: input.imageUrl,
-    winnerCount: input.winnerCount,
-    endsAt,
+    hostId,
     entries: [],
     ended: false,
     winners: [],
   };
+  if (input.imageUrl) {
+    try {
+      await saveGiveawayImage(record.id, input.imageUrl);
+    } catch {
+      return { error: 'Nepavyko atsisiųsti nuotraukos. Reikia tiesioginės nuorodos į PNG, JPG, GIF arba WebP iki 10 MB.' };
+    }
+  }
 
-  const parts = buildGiveawayMessageParts(record);
-
-  const msg = await channel.send({
-    content: buildGiveawayContent(false),
-    embeds: parts.embeds,
-    files: parts.files,
-    components: [buildEnterButton(id)],
-    allowedMentions: giveawayAllowedMentions,
-  });
-
-  record.messageId = msg.id;
+  try {
+    const msg = await channel.send(await buildGiveawayMessage(record, channel.guild));
+    record.messageId = msg.id;
+  } catch (e) {
+    deleteGiveawayImage(record.id);
+    logError('giveaway', 'Nepavyko paskelbti giveaway', e);
+    return { error: `Nepavyko paskelbti kanale #${channel.name}. Patikrink, ar botas gali ten rašyti ir kelti failus.` };
+  }
   saveGiveaway(record);
-  scheduleGiveawayEnd(client, id);
+  scheduleGiveawayEnd(client, record.id);
 
-  logInfo(
-    'giveaway',
-    `**${host.tag}** sukūrė giveaway **${input.title}** → <#${channel.id}>`,
-  );
-
-  return record;
-}
-
-/**
- * @param {string} raw
- */
-export function parseImageUrl(raw) {
-  const url = raw?.trim();
-  if (!url) return null;
-  if (!/^https?:\/\/.+/i.test(url)) return null;
-  if (url.length > 2048) return null;
-  return url;
-}
-
-/**
- * @param {string} raw
- */
-export function parseWinnerCount(raw) {
-  const n = parseInt(String(raw).trim(), 10);
-  if (Number.isNaN(n) || n < 1 || n > 20) return null;
-  return n;
+  logInfo('giveaway', `<@${hostId}> sukūrė giveaway **${record.title}** → <#${channel.id}>`);
+  return { record };
 }
 
 /**
@@ -477,26 +546,4 @@ export function parseGiveawayEndTime(raw) {
     error:
       'Formatas: `1min`, `2d`, `1m` (mėnuo), `2026-07-15 20:00` arba `15.07.2026 20:00`.',
   };
-}
-
-/**
- * @param {import('discord.js').Client} client
- * @param {string} giveawayId
- */
-export async function refreshGiveawayMessage(client, giveawayId) {
-  const giveaway = getGiveaway(giveawayId);
-  if (!giveaway) return;
-
-  const channel = await client.channels.fetch(giveaway.channelId);
-  if (!channel?.isTextBased()) return;
-
-  const message = await channel.messages.fetch(giveaway.messageId);
-  const parts = buildGiveawayMessageParts(giveaway);
-  await message.edit({
-    content: buildGiveawayContent(giveaway.ended),
-    embeds: parts.embeds,
-    files: parts.files,
-    components: [buildEnterButton(giveawayId, giveaway.ended)],
-    allowedMentions: giveawayAllowedMentions,
-  });
 }

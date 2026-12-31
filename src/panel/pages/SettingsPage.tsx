@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { GuildPicker, type PickerKind } from "../components/GuildPicker";
+import { useGuildInfo } from "../data/api";
 import { loadPanelModules, savePanelModules, type PanelModules } from "../data/modules";
 import { PanelCard, PanelPageHeader, PanelToast, PanelToggle } from "../components/ui";
 
@@ -18,7 +20,18 @@ type Section = {
   title: string;
   lead: string;
   toggles: { field: string; label: string }[];
-  fields: { field: string; label: string; placeholder?: string; multiline?: boolean; text?: boolean }[];
+  fields: {
+    field: string;
+    label: string;
+    placeholder?: string;
+    multiline?: boolean;
+    text?: boolean;
+    /** Chosen from the server's own channels/roles instead of typed. */
+    pick?: PickerKind;
+    multiple?: boolean;
+    /** Text shown when nothing is picked. */
+    none?: string;
+  }[];
 };
 
 const SECTIONS: Section[] = [
@@ -39,8 +52,8 @@ const SECTIONS: Section[] = [
     lead: "Botas įdeda taisyklių žinutę su mygtuku. Paspaudus narys gauna rolę.",
     toggles: [{ field: "enabled", label: "Įjungta" }],
     fields: [
-      { field: "channelId", label: "Kanalo ID" },
-      { field: "roleId", label: "Suteikiamos rolės ID" },
+      { field: "channelId", label: "Kanalas", pick: "channel" },
+      { field: "roleId", label: "Suteikiama rolė", pick: "role" },
     ],
   },
   {
@@ -55,7 +68,7 @@ const SECTIONS: Section[] = [
     title: "Žinučių logai",
     lead: "Redaguotos ir ištrintos žinutės siunčiamos į šį kanalą.",
     toggles: [{ field: "enabled", label: "Įjungta" }],
-    fields: [{ field: "channelId", label: "Log kanalo ID" }],
+    fields: [{ field: "channelId", label: "Logų kanalas", pick: "channel" }],
   },
   {
     key: "moderation",
@@ -66,10 +79,28 @@ const SECTIONS: Section[] = [
       { field: "antiScam", label: "Skenuoti nuotraukas dėl sukčiavimo" },
     ],
     fields: [
-      { field: "modRoleIds", label: "Moderatorių rolių ID", placeholder: "Keli ID per kablelį" },
-      { field: "adminChannelId", label: "Admin pranešimų kanalo ID" },
-      { field: "scamChannelIds", label: "Skenuojami kanalai", placeholder: "Tuščia = visi kanalai" },
-      { field: "mediaChannelIds", label: "Tik nuotraukų kanalai", placeholder: "Keli ID per kablelį" },
+      {
+        field: "modRoleIds",
+        label: "Moderatorių rolės",
+        pick: "role",
+        multiple: true,
+        none: "Nepasirinkus, moderuoja tik administratoriai.",
+      },
+      { field: "adminChannelId", label: "Admin pranešimų kanalas", pick: "channel" },
+      {
+        field: "scamChannelIds",
+        label: "Skenuojami kanalai",
+        pick: "channel",
+        multiple: true,
+        none: "Nepasirinkus, skenuojami visi kanalai.",
+      },
+      {
+        field: "mediaChannelIds",
+        label: "Tik nuotraukų kanalai",
+        pick: "channel",
+        multiple: true,
+        none: "Nepasirinkta.",
+      },
     ],
   },
   {
@@ -77,7 +108,7 @@ const SECTIONS: Section[] = [
     title: "Balso kanalų centras",
     lead: "Prisijungus prie centro botas sukuria asmeninį balso kanalą.",
     toggles: [{ field: "enabled", label: "Įjungta" }],
-    fields: [{ field: "categoryId", label: "Kategorijos ID", placeholder: "Tuščia = be kategorijos" }],
+    fields: [{ field: "categoryId", label: "Kategorija", pick: "category" }],
   },
   {
     key: "youtube",
@@ -86,27 +117,28 @@ const SECTIONS: Section[] = [
     toggles: [{ field: "enabled", label: "Įjungta" }],
     fields: [
       { field: "channel", label: "YouTube kanalas", placeholder: "UC… ID arba @vardas" },
-      { field: "announceChannelId", label: "Skelbimų kanalo ID" },
+      { field: "announceChannelId", label: "Skelbimų kanalas", pick: "channel" },
     ],
   },
   {
     key: "levels",
     title: "Lygio pranešimai",
-    lead: "Kur skelbiamas naujas nario lygis. Tuščia = neskelbiama.",
+    lead: "Kur skelbiamas naujas nario lygis.",
     toggles: [],
-    fields: [{ field: "channelId", label: "Kanalo ID" }],
+    fields: [{ field: "channelId", label: "Kanalas", pick: "channel", none: "Neskelbiama" }],
   },
   {
     key: "giveaway",
     title: "Giveaway",
     lead: "Kanalas, į kurį /giveaway kelia naujus giveaway.",
     toggles: [],
-    fields: [{ field: "channelId", label: "Kanalo ID" }],
+    fields: [{ field: "channelId", label: "Kanalas", pick: "channel" }],
   },
 ];
 
 export default function SettingsPage() {
   const [modules, setModules] = useState<PanelModules | null>(null);
+  const guild = useGuildInfo();
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -130,7 +162,7 @@ export default function SettingsPage() {
     <div className="panel-page">
       <PanelPageHeader
         title="Serverio nustatymai"
-        lead="Kanalai ir rolės šiam serveriui. ID nukopijuosi Discord'e: dešinys pelės mygtukas → Kopijuoti ID."
+        lead="Kanalai ir rolės šiam serveriui."
       />
 
       {SECTIONS.map((section) => {
@@ -158,7 +190,19 @@ export default function SettingsPage() {
                 return (
                   <div className="panel-field" key={field.field}>
                     <label htmlFor={id}>{field.label}</label>
-                    {field.multiline ? (
+                    {field.pick ? (
+                      <GuildPicker
+                        id={id}
+                        guild={guild}
+                        kind={field.pick}
+                        multiple={field.multiple}
+                        none={field.none}
+                        label={field.label}
+                        value={String(values[field.field] ?? "")}
+                        disabled={off}
+                        onChange={(value) => patch(section.key, field.field, value)}
+                      />
+                    ) : field.multiline ? (
                       <textarea
                         id={id}
                         className="panel-textarea"

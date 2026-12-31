@@ -1,0 +1,117 @@
+.giveaway-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+.giveaway-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.giveaway-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--panel-muted-2);
+}
+
+.giveaway-card__head > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.giveaway-card__head .panel-badge {
+  flex: none;
+}
+
+.giveaway-card h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--panel-text);
+  overflow-wrap: anywhere;
+}
+
+.giveaway-card__title {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--panel-muted);
+  overflow-wrap: anywhere;
+}
+
+.giveaway-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.giveaway-card dt {
+  color: var(--panel-muted-2);
+}
+
+.giveaway-card dd {
+  margin: 0;
+  color: var(--panel-text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.giveaway-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.panel .giveaway-card__winners {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.giveaway-card__winners li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  color: var(--panel-text);
+}
+
+.giveaway-card__winners li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.giveaway-card__winners s,
+.giveaway-card__winners small {
+  color: var(--panel-muted-2);
+}
+
+.giveaway-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--panel-muted-2);
+}
+
+/* Calendar icon and popup follow the panel theme. */
+.panel input[type="datetime-local"] {
+  color-scheme: dark;
+}
+
+.panel--light input[type="datetime-local"],
+.panel--gray input[type="datetime-local"] {
+  color-scheme: light;
+}

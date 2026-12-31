@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { GuildPicker } from "../components/GuildPicker";
+import { useGuildInfo } from "../data/api";
 import { loadPanelModules, savePanelModules, type PanelModules } from "../data/modules";
 import { PanelCard, PanelPageHeader, PanelToast, PanelToggle } from "../components/ui";
 
 export default function AutorolePage() {
   const [modules, setModules] = useState<PanelModules | null>(null);
+  const guild = useGuildInfo();
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,15 +43,19 @@ export default function AutorolePage() {
             <PanelToggle on={autorole.enabled} onToggle={() => patch({ enabled: !autorole.enabled })} />
           </div>
           <div className="panel-field">
-            <label htmlFor="auto-role">Rolės ID</label>
-            <input
+            <label htmlFor="auto-role">Rolė</label>
+            <GuildPicker
               id="auto-role"
-              className="panel-input"
+              guild={guild}
+              kind="role"
+              label="Rolė"
               value={autorole.roleId}
               disabled={!autorole.enabled}
-              placeholder="Rolės ID"
-              onChange={(e) => patch({ roleId: e.target.value.trim() })}
+              onChange={(roleId) => patch({ roleId })}
             />
+            <p className="ticket-settings__hint">
+              Boto rolė serveryje turi būti aukščiau už pasirinktą rolę.
+            </p>
           </div>
           <button type="button" className="panel-btn panel-btn--primary" onClick={save}>
             Išsaugoti

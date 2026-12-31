@@ -1,10 +1,11 @@
-import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import { ButtonBuilder, ButtonStyle } from 'discord.js';
 import { config } from '../config.js';
 import { loadModules } from '../modules/settings.js';
 import { guildChannel } from '../utils/guildChannel.js';
 import { findDiscordInviteLinks } from '../utils/inviteDetect.js';
 import { buildScamLogRow } from '../services/scamLogButtons.js';
 import { logError, logInfo, logWarn } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
 
 const EXCEPTION_PREFIX = 'antiinv:exception:';
 
@@ -26,20 +27,13 @@ async function postAdminActionLog(client, message, links) {
   const channelRef = `<#${message.channelId}>`;
   const timeoutHours = Math.round(config.inviteTimeoutMs / 3_600_000);
 
-  const embed = new EmbedBuilder()
-    .setColor(0xff3030)
-    .setTitle('Discord pakvietimo nuoroda')
-    .setTimestamp()
-    .addFields(
-      { name: 'Narys', value: `<@${userId}> (\`${userId}\`)`, inline: true },
-      { name: 'Kanalas', value: channelRef, inline: true },
-      { name: 'Laiko limitas', value: `${timeoutHours} val.`, inline: true },
-      { name: 'Nuorodos', value: links.join('\n').slice(0, 1024) || '—', inline: false },
-    );
-
-  if (message.author.displayAvatarURL) {
-    embed.setThumbnail(message.author.displayAvatarURL({ dynamic: true }));
-  }
+  const text = [
+    '### Discord pakvietimo nuoroda',
+    `**Narys:** <@${userId}> (\`${userId}\`)`,
+    `**Kanalas:** ${channelRef}`,
+    `**Laiko limitas:** ${timeoutHours} val.`,
+    `**Nuorodos**\n${links.join('\n').slice(0, 1024) || '—'}`,
+  ].join('\n');
 
   const modRow = buildScamLogRow(message.guildId, userId);
   const exceptionBtn = new ButtonBuilder()
@@ -49,7 +43,7 @@ async function postAdminActionLog(client, message, links) {
 
   modRow.addComponents(exceptionBtn);
 
-  await logCh.send({ embeds: [embed], components: [modRow] });
+  await logCh.send(v2([{ text, thumb: message.author.displayAvatarURL() }, modRow], { color: 0xff3030 }));
 }
 
 /**

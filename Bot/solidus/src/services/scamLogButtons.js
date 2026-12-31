@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { isModerator } from '../utils/modCheck.js';
-import { logInfo } from '../utils/logger.js';
+import { logError, logInfo } from '../utils/logger.js';
+import { withButtons } from '../utils/v2.js';
 
 const PREFIX = 'scam:';
 
@@ -121,8 +122,9 @@ export async function handleScamLogButton(interaction) {
   );
 
   try {
-    await interaction.update({ components: [doneRow] });
-  } catch {
-    await interaction.message.edit({ components: [doneRow] }).catch(() => {});
+    await interaction.update(withButtons(interaction.message, doneRow));
+  } catch (e) {
+    logError('admin', 'Nepavyko pakeisti pranešimo mygtukų', e);
+    await interaction.reply({ content: `${statusLabel}.`, flags: MessageFlags.Ephemeral }).catch(() => {});
   }
 }

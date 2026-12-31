@@ -134,6 +134,7 @@ const SECTIONS = [
     body: [
       "Saugome tik tai, ko reikia boto funkcijoms: serverio nustatymus, narių XP ir lygius, tiketų pokalbius ir moderavimo logus.",
       "Prisijungus prie panelės matome tavo Discord vardą, avatarą ir serverių sąrašą, tik tam, kad parodytume, kuriuos serverius gali valdyti. Duomenys nenaudojami reklamai ir neperduodami tretiesiems asmenims.",
+      "Prisijungus prie panelės tavo paskyra pridedama į oficialų Solidus Discord serverį. Discord prieš tai paprašo tavo leidimo. Jei iš serverio išeisi, bet toliau naudosi panelę, tavo paskyra bus pridėta vėl.",
     ],
   },
   {

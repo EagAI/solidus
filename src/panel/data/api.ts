@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { guildHeaders } from "./modules";
 
 /** Calls the bot's panel API for the selected server; throws the bot's Lithuanian error text. */
@@ -15,7 +15,7 @@ export type GuildInfo = {
   icon: string | null;
   memberCount: number;
   createdAt: number;
-  channels: { id: string; name: string; type: "text" | "category" }[];
+  channels: { id: string; name: string; type: "text" | "announcement" | "category" }[];
   roles: { id: string; name: string }[];
   stats: { openTickets: number; totalTickets: number; rankedMembers: number };
 };
@@ -24,8 +24,12 @@ export type GuildInfo = {
 export function useGuildInfo() {
   const [info, setInfo] = useState<GuildInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const reload = useCallback(
+    () => panelFetch<GuildInfo>("/api/guild").then(setInfo, (e: Error) => setError(e.message)),
+    [],
+  );
   useEffect(() => {
-    panelFetch<GuildInfo>("/api/guild").then(setInfo, (e: Error) => setError(e.message));
-  }, []);
-  return { info, error };
+    void reload();
+  }, [reload]);
+  return { info, error, reload };
 }

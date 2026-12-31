@@ -1,13 +1,13 @@
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { loadModules } from '../modules/settings.js';
 import {
-  ActionRowBuilder,
-  MessageFlags,
-  ModalBuilder,
-  SlashCommandBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-} from 'discord.js';
-import { GIVEAWAY_MODAL_ID, endGiveaway, rerollGiveaway } from '../services/giveaway.js';
-import { getGiveawayByMessageId } from '../utils/giveawayStore.js';
+  createGiveaway,
+  endGiveaway,
+  parseGiveawayEndTime,
+  parseGiveawayInput,
+  rerollWinner,
+} from '../services/giveaway.js';
+import { findWinner, getGiveawayByMessageId } from '../utils/giveawayStore.js';
 import { isModerator } from '../utils/modCheck.js';
 import { logError } from '../utils/logger.js';
 
@@ -15,7 +15,30 @@ export const giveawayCommand = new SlashCommandBuilder()
   .setName('giveaway')
   .setDescription('Giveaway valdymas')
   .addSubcommand((sub) =>
-    sub.setName('create').setDescription('Sukurti giveaway (forma)'),
+    sub
+      .setName('create')
+      .setDescription('Sukurti giveaway')
+      .addStringOption((opt) =>
+        opt.setName('pavadinimas').setDescription('Giveaway pavadinimas').setRequired(true).setMaxLength(240),
+      )
+      .addStringOption((opt) =>
+        opt.setName('dovana').setDescription('Ką galima laimėti').setRequired(true).setMaxLength(1000),
+      )
+      .addStringOption((opt) =>
+        opt.setName('trukme').setDescription('Pvz. 30min, 1h, 2d, 1w arba 2027-01-15 20:00').setRequired(true),
+      )
+      .addIntegerOption((opt) =>
+        opt.setName('laimetojai').setDescription('Kiek laimėtojų (numatyta: 1)').setMinValue(1).setMaxValue(20),
+      )
+      .addStringOption((opt) => opt.setName('aprasymas').setDescription('Papildomas tekstas').setMaxLength(2000))
+      .addStringOption((opt) =>
+        opt.setName('nuotrauka').setDescription('Nuotraukos nuoroda (tuščia = Solidus kortelė)'),
+      )
+      .addRoleOption((opt) => opt.setName('role').setDescription('Rolė, kurią turi turėti dalyviai'))
+      .addIntegerOption((opt) =>
+        opt.setName('lygis').setDescription('Mažiausias lygis, nuo kurio galima dalyvauti').setMinValue(1).setMaxValue(9999),
+      )
+      .addRoleOption((opt) => opt.setName('pamineti').setDescription('Ką paminėti (numatyta: @everyone)')),
   )
   .addSubcommand((sub) =>
     sub
@@ -31,61 +54,19 @@ export const giveawayCommand = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('reroll')
-      .setDescription('Išrinkti naujus laimėtojus (baigtam giveaway)')
+      .setDescription('Pakeisti vieną laimėtoją nauju (kiti lieka)')
       .addStringOption((opt) =>
         opt
           .setName('zinute')
-          .setDescription('Giveaway žinutės ID (dešiniuoju ant žinutės → Copy ID)')
+          .setDescription('Laimėtojo žinutės ID (dešiniuoju ant žinutės → Copy ID)')
           .setRequired(true),
       ),
   );
 
-export function buildGiveawayCreateModal() {
-  return new ModalBuilder()
-    .setCustomId(GIVEAWAY_MODAL_ID)
-    .setTitle('Naujas giveaway')
-    .addComponents(
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId('title')
-          .setLabel('Pavadinimas')
-          .setStyle(TextInputStyle.Short)
-          .setMaxLength(256)
-          .setRequired(true),
-      ),
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId('description')
-          .setLabel('Aprašymas')
-          .setStyle(TextInputStyle.Paragraph)
-          .setMaxLength(2000)
-          .setRequired(false),
-      ),
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId('image')
-          .setLabel('Nuotraukos nuoroda (URL)')
-          .setStyle(TextInputStyle.Short)
-          .setPlaceholder('https://...')
-          .setRequired(false),
-      ),
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId('winners')
-          .setLabel('Laimėtojų skaičius (1–20)')
-          .setStyle(TextInputStyle.Short)
-          .setPlaceholder('1')
-          .setRequired(true),
-      ),
-      new ActionRowBuilder().addComponents(
-        new TextInputBuilder()
-          .setCustomId('duration')
-          .setLabel('Trukmė')
-          .setStyle(TextInputStyle.Short)
-          .setPlaceholder('1h, 2d, 1w, 2026-07-15 20:00')
-          .setRequired(true),
-      ),
-    );
+/** By message ID, but only from the server the command was used in. */
+function findGiveaway(interaction) {
+  const giveaway = getGiveawayByMessageId(interaction.options.getString('zinute', true).trim());
+  return giveaway && interaction.guild.channels.cache.has(giveaway.channelId) ? giveaway : null;
 }
 
 /** @type {import('discord.js').ChatInputCommandInteraction} */
@@ -101,7 +82,38 @@ export async function executeGiveaway(interaction) {
       return;
     }
 
-    await interaction.showModal(buildGiveawayCreateModal());
+    const { options, guild } = interaction;
+    const end = parseGiveawayEndTime(options.getString('trukme', true));
+    const parsed =
+      'error' in end
+        ? end
+        : parseGiveawayInput(guild, {
+            title: options.getString('pavadinimas', true),
+            reward: options.getString('dovana', true),
+            description: options.getString('aprasymas'),
+            winnerCount: options.getInteger('laimetojai') ?? 1,
+            endsAt: end.endsAt,
+            imageUrl: options.getString('nuotrauka'),
+            requiredRoleId: options.getRole('role')?.id,
+            requiredLevel: options.getInteger('lygis'),
+            ping: options.getRole('pamineti')?.id ?? 'everyone',
+            channelId: loadModules(guild.id).giveaway.channelId || interaction.channelId,
+          });
+    if ('error' in parsed) {
+      await interaction.reply({ content: parsed.error, flags: MessageFlags.Ephemeral });
+      return;
+    }
+
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const created = await createGiveaway(interaction.client, interaction.user.id, parsed.channel, parsed.input);
+    if ('error' in created) {
+      await interaction.editReply({ content: created.error });
+      return;
+    }
+    const { channelId, messageId } = created.record;
+    await interaction.editReply({
+      content: `Giveaway sukurtas: https://discord.com/channels/${guild.id}/${channelId}/${messageId}`,
+    });
     return;
   }
 
@@ -114,8 +126,7 @@ export async function executeGiveaway(interaction) {
       return;
     }
 
-    const messageId = interaction.options.getString('zinute', true);
-    const giveaway = getGiveawayByMessageId(messageId);
+    const giveaway = findGiveaway(interaction);
 
     if (!giveaway) {
       await interaction.reply({
@@ -154,32 +165,21 @@ export async function executeGiveaway(interaction) {
       return;
     }
 
-    const messageId = interaction.options.getString('zinute', true);
-    const giveaway = getGiveawayByMessageId(messageId);
-
-    if (!giveaway) {
+    const found = findWinner('postId', interaction.options.getString('zinute', true).trim());
+    if (!found || !interaction.guild.channels.cache.has(found.giveaway.channelId)) {
       await interaction.reply({
-        content: 'Giveaway pagal šį žinutės ID nerastas.',
+        content: 'Laimėtojo žinutė su tokiu ID nerasta. Reikia žinutės „tu laimėjai“, o ne paties giveaway ID.',
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
-
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-    const result = await rerollGiveaway(interaction.client, giveaway.id);
-    if ('error' in result) {
-      await interaction.editReply({ content: result.error });
-      return;
-    }
-
-    const winText =
-      result.winners.length > 0
-        ? result.winners.map((id) => `<@${id}>`).join(', ')
-        : 'laimėtojų nėra';
-
+    const result = await rerollWinner(interaction.client, found.giveaway.id, found.winner.userId);
     await interaction.editReply({
-      content: `Reroll atliktas — nauji laimėtojai: ${winText}`,
+      content:
+        'error' in result
+          ? result.error
+          : `<@${found.winner.userId}> pakeistas. Naujas laimėtojas: <@${result.newId}>.`,
     });
   }
 }

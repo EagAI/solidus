@@ -15,32 +15,53 @@ import {
 } from './canvasTheme.js';
 import { getLygisBackground } from './lygisBackgroundStore.js';
 import { loadModules } from '../modules/settings.js';
+import { buildLevelUpImage } from './levelUpImage.js';
+import { renderLevelCard } from './levelStyles.js';
 
 const WIDTH = 900;
 const HEIGHT = 280;
 const PAD = 28;
 
+/** The member's own background, else the server's; null when none is set or it can't be loaded. */
+async function loadPhoto(member, guildUrl) {
+  const url = getLygisBackground(member.guild.id, member.id)?.url || guildUrl;
+  return url ? loadImage(url).catch(() => null) : null;
+}
+
+/**
+ * /lygis card in the server's chosen style.
+ * @param {import('discord.js').GuildMember} member
+ */
+export async function buildLygisImage(member) {
+  const { style, backgroundUrl } = loadModules(member.guild.id).levels;
+  const info = getProgressInfo(getUserRecord(member.guild.id, member.id).xp);
+  const photo = await loadPhoto(member, backgroundUrl);
+  if (style === 'orange') return buildOrangeCard(member, info, photo);
+  return renderLevelCard(style, member, { ...info, photo });
+}
+
+/**
+ * Level-up announcement in the server's chosen style.
+ * @param {import('discord.js').GuildMember} member
+ * @param {number} level
+ * @param {import('./levelUpImage.js').LevelUpLayout} layout Used by the orange style only
+ */
+export async function buildLevelUpCard(member, level, layout) {
+  const { style, backgroundUrl } = loadModules(member.guild.id).levels;
+  if (style === 'orange') return buildLevelUpImage(member, level, { layout });
+  return renderLevelCard(style, member, { level, levelUp: true, photo: await loadPhoto(member, backgroundUrl) });
+}
+
 /**
  * @param {import('discord.js').GuildMember} member
- * @param {{ xp?: number, totalMessages?: number }} [override]
+ * @param {ReturnType<typeof getProgressInfo>} info
+ * @param {import('@napi-rs/canvas').Image | null} [photo]
  */
-export async function buildLygisImage(member, override = {}) {
+export async function buildOrangeCard(member, info, photo = null) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
 
-  const guildBg = loadModules(member.guild.id).levels.backgroundUrl;
-  const customBg = getLygisBackground(member.guild.id, member.id) ?? (guildBg ? { url: guildBg } : null);
-  let patternImage = null;
-
-  if (customBg?.url) {
-    try {
-      patternImage = await loadImage(customBg.url);
-    } catch {
-      /* fallback to default lines */
-    }
-  }
-
-  drawOrangeBackground(ctx, WIDTH, HEIGHT, 14, 3, patternImage);
+  drawOrangeBackground(ctx, WIDTH, HEIGHT, 14, 3, photo);
 
   const cardX = PAD;
   const cardY = PAD;
@@ -92,25 +113,21 @@ export async function buildLygisImage(member, override = {}) {
   const contentX = avatarX + avatarSize + 28;
   const contentW = cardX + cardW - contentX - 24;
 
-  const stored = getUserRecord(member.guild.id, member.id);
-  const xp = override.xp ?? stored.xp;
-  const info = getProgressInfo(xp);
-
   const displayName = resolveMemberDisplayName(member);
   const showHandle = hasServerNickname(member);
   const handle = resolveMemberHandle(member);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = ORANGE.text;
-  ctx.font = 'bold 30px "Segoe UI", Arial, sans-serif';
+  ctx.font = 'bold 30px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText(
-    truncateText(displayName, contentW, ctx, 'bold 30px "Segoe UI", Arial, sans-serif'),
+    truncateText(displayName, contentW, ctx, 'bold 30px "Segoe UI", "Noto Color Emoji", Arial, sans-serif'),
     contentX,
     cardY + 52,
   );
 
   ctx.fillStyle = ORANGE.textMuted;
-  ctx.font = '18px "Segoe UI", Arial, sans-serif';
+  ctx.font = '18px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   if (showHandle) ctx.fillText(`@${handle}`, contentX, cardY + 82);
 
   const statY = cardY + (showHandle ? 118 : 100);
@@ -118,15 +135,15 @@ export async function buildLygisImage(member, override = {}) {
 
   function drawStat(x, label, value) {
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.font = '13px "Segoe UI", Arial, sans-serif';
+    ctx.font = '13px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(label, x, statY);
     ctx.fillStyle = ORANGE.text;
-    ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 22px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
     ctx.fillText(value, x, statY + 28);
   }
 
   drawStat(contentX, 'Lygis', String(info.level));
-  drawStat(contentX + colW, 'XP', Number(xp).toLocaleString('lt-LT'));
+  drawStat(contentX + colW, 'XP', info.xp.toLocaleString('lt-LT'));
   drawStat(contentX + colW * 2, 'Kitas lygis', String(info.nextLevel));
 
   const barY = cardY + cardH - 44;
@@ -146,7 +163,7 @@ export async function buildLygisImage(member, override = {}) {
   fillRoundRect(ctx, contentX, barY, fillW, barH, barR);
 
   ctx.fillStyle = ORANGE.textMuted;
-  ctx.font = '13px "Segoe UI", Arial, sans-serif';
+  ctx.font = '13px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
   ctx.fillText('Progresas', contentX, barY - 8);
 
   ctx.textAlign = 'right';

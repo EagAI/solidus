@@ -338,6 +338,12 @@ export async function initDatabase() {
   db.run('PRAGMA foreign_keys = ON');
   const legacy = renameTablesWithoutGuildId(db);
   db.exec(SCHEMA_SQL);
+  addMissingColumns(db, 'giveaways', {
+    reward: "TEXT NOT NULL DEFAULT ''",
+    required_role_id: 'TEXT',
+    ping: "TEXT NOT NULL DEFAULT 'everyone'",
+    required_level: 'INTEGER',
+  });
   addMissingColumns(db, 'support_tickets', {
     claimed_by_id: "TEXT NOT NULL DEFAULT ''",
     claimed_by_name: "TEXT NOT NULL DEFAULT ''",

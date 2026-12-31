@@ -1,5 +1,6 @@
 import { idList, loadModules } from '../modules/settings.js';
 import { logError, logInfo } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
 
 const WARN_DELETE_MS = 5000;
 
@@ -40,10 +41,9 @@ export async function handleMediaOnlyViolation(message) {
   await message.delete().catch((e) => logError('mediaOnly', 'Nepavyko ištrinti žinutės', e));
 
   try {
-    const warning = await message.channel.send({
-      content: `<@${message.author.id}> čia tik media. nerašinėk.`,
-      allowedMentions: { users: [message.author.id] },
-    });
+    const warning = await message.channel.send(
+      v2([`<@${message.author.id}> čia tik media. nerašinėk.`], { allowedMentions: { users: [message.author.id] } }),
+    );
 
     setTimeout(() => {
       warning.delete().catch(() => {});

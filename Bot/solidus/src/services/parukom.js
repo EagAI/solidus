@@ -3,7 +3,6 @@ import {
   AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
   MessageFlags,
 } from 'discord.js';
 import { randomUUID } from 'crypto';
@@ -26,6 +25,7 @@ import {
   mutateParukomSession,
 } from '../utils/parukomStore.js';
 import { logConsole, logError } from '../utils/logger.js';
+import { v2 } from '../utils/v2.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PARUKOM_IMAGE_PATH = path.join(__dirname, '..', '..', 'assets', 'parukom.webp');
@@ -51,38 +51,11 @@ export function parseParukomSessionId(customId) {
 }
 
 /**
- * @param {import('../utils/parukomStore.js').ParukomEntry[]} entries
- * @returns {[string, string]}
- */
-function splitColumns(entries) {
-  if (entries.length === 0) return ['', ''];
-  const mid = Math.ceil(entries.length / 2);
-  const left = entries.slice(0, mid).map((e) => e.name).join('\n');
-  const right = entries.slice(mid).map((e) => e.name).join('\n');
-  return [left || '\u200b', right || '\u200b'];
-}
-
-/**
  * @param {import('../utils/parukomStore.js').ParukomSession} session
  * @param {{ ended?: boolean }} [opts]
  */
 export function buildParukomMessage(session, guildId, opts = {}) {
   const ended = opts.ended ?? session.ended ?? Date.now() >= session.endsAt;
-  const embed = new EmbedBuilder()
-    .setColor(THEME_ACCENT_COLOR)
-    .setTitle('PARUKOM?')
-    .setImage(`attachment://${IMAGE_NAME}`)
-    .setFooter({ text: 'Nori rukaliai roles? Susisiek!' });
-
-  if (session.entries.length > 0) {
-    const [left, right] = splitColumns(session.entries);
-    embed.setDescription('**Rukantys:**');
-    embed.addFields(
-      { name: '\u200b', value: left.slice(0, 1024), inline: true },
-      { name: '\u200b', value: right.slice(0, 1024), inline: true },
-    );
-  }
-
   const button = new ButtonBuilder()
     .setCustomId(parukomButtonId(session.id))
     .setLabel('Parukom')
@@ -94,13 +67,21 @@ export function buildParukomMessage(session, guildId, opts = {}) {
 
   const roleId = loadModules(guildId).parukom.roleId;
 
-  return {
-    content: `<@&${roleId}>`,
-    embeds: [embed],
-    components: [row],
-    files: [file],
-    allowedMentions: { roles: [roleId] },
-  };
+  return v2(
+    [
+      '## PARUKOM?',
+      session.entries.length > 0 && `**Rukantys:** ${session.entries.map((e) => e.name).join(', ')}`,
+      { image: `attachment://${IMAGE_NAME}` },
+      '-# Nori rukaliai roles? Susisiek!',
+      row,
+    ],
+    {
+      color: THEME_ACCENT_COLOR,
+      ping: roleId && `<@&${roleId}>`,
+      files: [file],
+      allowedMentions: { parse: [], roles: roleId ? [roleId] : [] },
+    },
+  );
 }
 
 /**
@@ -117,14 +98,7 @@ async function refreshParukomMessage(client, sessionId) {
   const msg = await channel.messages.fetch(session.messageId).catch(() => null);
   if (!msg) return;
 
-  const payload = buildParukomMessage(session, channel.guildId);
-  await msg.edit({
-    content: payload.content,
-    embeds: payload.embeds,
-    components: payload.components,
-    files: payload.files,
-    allowedMentions: payload.allowedMentions,
-  });
+  await msg.edit(buildParukomMessage(session, channel.guildId));
 }
 
 /**
@@ -206,7 +180,7 @@ export async function createParukomPost(interaction) {
  * @param {string} sessionId
  */
 export async function handleParukomPress(interaction, sessionId) {
-  // Discord laukia ack per 3s. Embedo atnaujinimas su nuotrauka trunka ilgiau —
+  // Discord laukia ack per 3s. Žinutės atnaujinimas su nuotrauka trunka ilgiau —
   // jei reply daromas po to, tokenas jau negalioja (10062 Unknown interaction).
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 

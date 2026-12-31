@@ -11,7 +11,7 @@ import {
   formatMessageLogBody,
   pickLogPreviewImage,
 } from '../utils/messageLogFormat.js';
-import { logEmbed, logError } from '../utils/logger.js';
+import { logEvent, logError } from '../utils/logger.js';
 
 const AUDIT_MATCH_MS = 10_000;
 const AUDIT_STRICT_MS = 3500;
@@ -151,7 +151,7 @@ async function logDeletedMessage(client, message, forcedDeleter = null, channelH
     const deleter =
       forcedDeleter ?? (await resolveMessageDeleter(ctx.guild, ctx.channelId, authorId));
 
-    await logEmbed({
+    await logEvent({
       guild: ctx.guild,
       title: 'Žinutė ištrinta',
       color: 0xed4245,

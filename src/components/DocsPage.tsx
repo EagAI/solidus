@@ -454,10 +454,12 @@ export default function DocsPage() {
             </div>
             <ul className="docs__bullets">
               <li>
-                <strong>Tiketai</strong> — panelėje (Tiketai → Nustatymai)
-                pasirenki kategorijas, palaikymo roles ir kanalą, tada spaudi
-                „Siųsti tiketų panelę“: botas išsiunčia žinutę su mygtuku
-                kiekvienai kategorijai (tą patį daro ir <code>/ticket</code>).
+                <strong>Tiketai</strong> — iš pradžių išjungti. Įjungus
+                panelėje (Tiketai → Nustatymai), pasirenki kategoriją, o botas
+                sukuria joje kanalą „tiketai“ su mygtukais ir atskirą kategoriją
+                „Tickets“ naujiems tiketams. Ten pat keiti tekstą, pagalbos roles
+                ir tiketų kategorijas, o „Siųsti tiketų panelę“ žinutę išsiunčia
+                iš naujo (tą patį daro ir <code>/ticket</code>).
                 Narys paspaudžia mygtuką, ir botas sukuria privatų kanalą.
                 Panelėje matai visus tiketus su pokalbiu, gali tiketą perimti
                 arba uždaryti. Uždarius kanalas ištrinamas, bet pokalbis lieka
@@ -472,10 +474,15 @@ export default function DocsPage() {
                 nusiima. Boto rolė serveryje turi būti aukščiau už dalijamas roles.
               </li>
               <li>
-                <strong>Giveaway</strong> — <code>/giveaway create</code>{" "}
-                atidaro formą prizui ir trukmei. <code>/giveaway end</code>{" "}
-                baigia anksčiau, <code>/giveaway reroll</code> išrenka naujus
-                laimėtojus.
+                <strong>Giveaway</strong> — kuriamas panelėje arba komanda{" "}
+                <code>/giveaway create</code>: dovana, pabaiga, laimėtojų
+                skaičius, jei reikia – rolė ar lygis, kurį turi turėti dalyviai, ir
+                sava nuotrauka. Pasibaigus botas kiekvieną laimėtoją paskelbia
+                atskira kortele. Moderatoriai vieną laimėtoją pakeičia panelėje
+                arba su <code>/giveaway reroll</code> ir jo žinutės ID, o anksčiau
+                baigia panelėje arba su <code>/giveaway end</code>. Panelėje
+                pasirinkus kategoriją, laimėtojas gauna privatų kanalą prizui
+                atsiimti.
               </li>
               <li>
                 <strong>/parukom</strong> — 10 minučių kvietimas „parūkyti“ su

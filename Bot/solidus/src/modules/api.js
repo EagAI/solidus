@@ -5,7 +5,9 @@ import { botStatusPayload, getBotClient } from './runtime.js';
 import { registerSlashCommands } from '../commands/register.js';
 import { setupGuild } from '../handlers/index.js';
 import { uptimePayload } from './uptime.js';
-import { claimTicketFromPanel, closeTicketFromPanel, sendTicketPanel } from '../services/tickets.js';
+import { claimTicketFromPanel, closeTicketFromPanel, sendTicketPanel, setupTickets } from '../services/tickets.js';
+import { createGiveaway, endGiveaway, parseGiveawayInput, rerollWinner } from '../services/giveaway.js';
+import { getGiveaway } from '../utils/giveawayStore.js';
 import { getTopUsers } from '../utils/xpStore.js';
 import { queryAll } from '../db/database.js';
 import { listModCases, removeWarning } from './modCasesDb.js';
@@ -18,10 +20,12 @@ import {
   updateRolePanel,
   validateRolePanel,
 } from '../services/rolePanels.js';
+import { deleteCardImage, readCardImage, saveCardImage } from '../utils/cardImage.js';
 import { ChannelType } from 'discord.js';
 import {
   canManageGuild,
   clearSessionCookie,
+  joinSolidusServer,
   consumeState,
   destroySession,
   finishLogin,
@@ -76,6 +80,13 @@ export function catalogServers(bot) {
   return servers.sort((a, b) => b.members - a.members);
 }
 
+/** Channel types the panel's pickers offer. Ticket and role panels accept only 'text'. */
+const CHANNEL_KINDS = {
+  [ChannelType.GuildText]: 'text',
+  [ChannelType.GuildAnnouncement]: 'announcement',
+  [ChannelType.GuildCategory]: 'category',
+};
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -124,6 +135,7 @@ async function handle(req, res) {
     const session = readSession(req);
     if (!session) return send(res, 401, { user: null });
     await refreshGuilds(session, url.searchParams.get('refresh') === '1');
+    void joinSolidusServer(bot, session);
     return send(res, 200, {
       user: session.user,
       guilds: guildsForSession(session, botGuildIds(bot)),
@@ -187,9 +199,9 @@ async function handle(req, res) {
       memberCount: guild.memberCount || 0,
       createdAt: guild.createdTimestamp,
       channels: [...guild.channels.cache.values()]
-        .filter((c) => c.type === ChannelType.GuildText || c.type === ChannelType.GuildCategory)
+        .filter((c) => c.type in CHANNEL_KINDS)
         .sort((a, b) => a.rawPosition - b.rawPosition)
-        .map((c) => ({ id: c.id, name: c.name, type: c.type === ChannelType.GuildCategory ? 'category' : 'text' })),
+        .map((c) => ({ id: c.id, name: c.name, type: CHANNEL_KINDS[c.type] })),
       roles: [...guild.roles.cache.values()]
         .filter((r) => r.id !== guild.id && !r.managed)
         .sort((a, b) => b.position - a.position)
@@ -280,10 +292,60 @@ async function handle(req, res) {
         channelName: guild.channels.cache.get(String(row.channel_id))?.name ?? '',
         winnerCount: Number(row.winner_count),
         endsAt: Number(row.ends_at),
-        ended: Number(row.ended) === 1 || Number(row.ends_at) < Date.now(),
+        ended: Number(row.ended) === 1,
         entries: JSON.parse(String(row.entries || '[]')).length,
+        reward: String(row.reward || ''),
+        requiredRole: guild.roles.cache.get(String(row.required_role_id))?.name ?? null,
+        requiredLevel: row.required_level ? Number(row.required_level) : null,
+        messageUrl: `https://discord.com/channels/${guildId}/${row.channel_id}/${row.message_id}`,
+        winners: getGiveaway(String(row.id)).winners,
       }));
+    const ids = [...new Set(giveaways.flatMap((g) => g.winners.map((w) => w.userId)))].slice(0, 100);
+    const members = ids.length ? await guild.members.fetch({ user: ids }).catch(() => null) : null;
+    for (const g of giveaways) {
+      g.winners = g.winners.map(({ userId, rerolled }) => ({
+        userId,
+        rerolled,
+        name: members?.get(userId)?.displayName ?? 'Išėjęs narys',
+      }));
+    }
     return send(res, 200, { giveaways });
+  }
+
+  if (path === '/api/giveaways' && req.method === 'POST') {
+    if (!guild) return send(res, 404, { error: 'Serveris nerastas.' });
+    let body;
+    try {
+      body = await readBody(req);
+    } catch {
+      return send(res, 400, { error: 'invalid json' });
+    }
+    const parsed = parseGiveawayInput(guild, body ?? {});
+    if ('error' in parsed) return send(res, 400, { error: parsed.error });
+    const created = await createGiveaway(bot, session.user.id, parsed.channel, parsed.input);
+    if ('error' in created) return send(res, 400, { error: created.error });
+    return send(res, 200, { id: created.record.id });
+  }
+
+  const giveawayMatch = path.match(/^\/api\/giveaways\/(\d+)\/(end|reroll)$/);
+  if (giveawayMatch && req.method === 'POST') {
+    const giveaway = getGiveaway(giveawayMatch[1]);
+    if (!giveaway || !guild?.channels.cache.has(giveaway.channelId)) {
+      return send(res, 404, { error: 'Giveaway nerastas.' });
+    }
+    if (giveawayMatch[2] === 'end') {
+      if (!(await endGiveaway(bot, giveaway.id))) return send(res, 400, { error: 'Šis giveaway jau baigtas.' });
+    } else {
+      let body;
+      try {
+        body = await readBody(req);
+      } catch {
+        return send(res, 400, { error: 'invalid json' });
+      }
+      const result = await rerollWinner(bot, giveaway.id, String(body?.userId ?? ''));
+      if ('error' in result) return send(res, 400, { error: result.error });
+    }
+    return send(res, 200, { ok: true });
   }
 
   if (path === '/api/tickets/panel' && req.method === 'POST') {
@@ -300,6 +362,25 @@ async function handle(req, res) {
       return send(res, 400, { error: err?.code === 50013 ? 'Botas neturi teisės rašyti tame kanale.' : err.message });
     }
     return send(res, 200, { ok: true });
+  }
+
+  if (path === '/api/tickets/setup' && req.method === 'POST') {
+    if (!guild) return send(res, 404, { error: 'Serveris nerastas.' });
+    let body;
+    try {
+      body = await readBody(req);
+    } catch {
+      return send(res, 400, { error: 'invalid json' });
+    }
+    try {
+      const saved = await setupTickets(guild, String(body.categoryId || ''));
+      registerSlashCommands(bot, guildId).catch(() => {});
+      return send(res, 200, { tickets: saved.tickets });
+    } catch (err) {
+      return send(res, 400, {
+        error: err?.code === 50013 ? 'Botas neturi teisės kurti kanalų šiame serveryje.' : err.message,
+      });
+    }
   }
 
   const actionMatch = path.match(/^\/api\/tickets\/(\d+)\/(close|claim)$/);
@@ -328,6 +409,23 @@ async function handle(req, res) {
       ticket,
       messages: ticket ? listSupportTicketMessages(id) : [],
     });
+  }
+
+  // The server's own background for the "Kortelė" entrance style, as a data URL.
+  if (path === '/api/entrance-image') {
+    if (req.method === 'PUT') {
+      try {
+        await saveCardImage(guildId, (await readBody(req)).image);
+      } catch {
+        return send(res, 400, { error: 'Netinkamas paveikslas.' });
+      }
+    } else if (req.method === 'DELETE') {
+      deleteCardImage(guildId);
+    } else if (req.method !== 'GET') {
+      return send(res, 405, { error: 'method' });
+    }
+    const image = readCardImage(guildId);
+    return send(res, 200, { image: image && `data:image/jpeg;base64,${image.toString('base64')}` });
   }
 
   if (path === '/api/modules') {

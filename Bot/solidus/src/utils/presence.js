@@ -1,13 +1,20 @@
 import { ActivityType } from 'discord.js';
 import { logError } from '../utils/logger.js';
+
+const plural = new Intl.PluralRules('lt');
+const FORMS = { one: 'serverį', few: 'serverius', many: 'serverių', other: 'serverių' };
+
+/** @param {number} count */
+export function presenceText(count) {
+  return `Prižiūriu ${count} ${FORMS[plural.select(count)]}`;
+}
+
 /**
  * @param {import('discord.js').Client} client
  */
-export async function updateMemberPresence(client) {
-  const members = client.guilds.cache.reduce((sum, guild) => sum + (guild.memberCount || 0), 0);
-
+export async function updateServerPresence(client) {
   await client.user.setPresence({
-    activities: [{ name: `Nariai: ${members}`, type: ActivityType.Watching }],
+    activities: [{ name: presenceText(client.guilds.cache.size), type: ActivityType.Custom }],
     status: 'online',
   });
 }
@@ -15,11 +22,10 @@ export async function updateMemberPresence(client) {
 /**
  * @param {import('discord.js').Client} client
  */
-export function registerMemberPresence(client) {
-  client.on('guildMemberAdd', () => {
-    updateMemberPresence(client).catch((e) => logError('presence', 'Nepavyko atnaujinti statuso', e));
-  });
-
-  client.on('guildMemberRemove', () => {
-    updateMemberPresence(client).catch((e) => logError('presence', 'Nepavyko atnaujinti statuso', e));  });
+export function registerServerPresence(client) {
+  for (const event of ['guildCreate', 'guildDelete']) {
+    client.on(event, () => {
+      updateServerPresence(client).catch((e) => logError('presence', 'Nepavyko atnaujinti statuso', e));
+    });
+  }
 }

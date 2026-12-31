@@ -24,9 +24,10 @@ Panelės API: `http://127.0.0.1:3847`. Svetainė (`npm run dev` projekto šaknyj
 
 ## Produkcija (solidus.bot)
 
-Du konteineriai:
+Dvi dalys:
 
 - **Svetainė** (šaknies `Dockerfile`, nginx :8080). Env: `BOT_API_URL=http://<boto-adresas>:3847` – nginx `/api/*` persiunčia botui, todėl cookie lieka tame pačiame domene.
-- **Botas** (`Bot/solidus/Dockerfile`, :3847). Env: tokenas, client id/secret, `PANEL_URL=https://solidus.bot`, `PANEL_API_HOST=0.0.0.0`. Prijunk nuolatinį diską prie `/app/data` – ten DB ir panelės nustatymai.
+- **Botas** VPS veikia per pm2 pavadinimu `solidus`, aplanke `/discord/bots/solidus`: `npm ci --omit=dev`, `pm2 start ecosystem.config.cjs`, `pm2 save`. Vienu metu gali veikti tik viena boto kopija.
+- **Botas konteineryje** (jei prireiktų, `Bot/solidus/Dockerfile`, :3847). Env: tokenas, client id/secret, `PANEL_URL=https://solidus.bot`, `PANEL_API_HOST=0.0.0.0`. Prijunk nuolatinį diską prie `/app/data` – ten DB ir panelės nustatymai.
 
 Prisijungimo sesijos laikomos atmintyje: perkrovus botą reikia prisijungti iš naujo.

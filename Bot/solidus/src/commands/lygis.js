@@ -1,6 +1,7 @@
 import { AttachmentBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { buildLygisImage } from '../utils/lygisImage.js';
 import { logError } from '../utils/logger.js';
+import { v2Image } from '../utils/v2.js';
 
 export const lygisCommand = new SlashCommandBuilder()
   .setName('lygis')
@@ -26,7 +27,7 @@ export async function executeLygis(interaction) {
   try {
     const buffer = await buildLygisImage(target);
     const attachment = new AttachmentBuilder(buffer, { name: 'lygis.png' });
-    await interaction.editReply({ files: [attachment] });
+    await interaction.editReply(v2Image(attachment));
   } catch (e) {
     logError('xp', 'Nepavyko sugeneruoti lygio kortelės', e);
     await interaction.editReply({ content: 'Nepavyko sugeneruoti lygio kortelės.' });

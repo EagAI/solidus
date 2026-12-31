@@ -1,5 +1,6 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType } from 'discord.js';
 import { insertSql, queryAll, queryOne, runSql } from '../db/database.js';
+import { v2 } from '../utils/v2.js';
 
 export const ROLE_BUTTON_PREFIX = 'role_toggle:';
 export const MAX_PANEL_ROLES = 25;
@@ -101,8 +102,6 @@ export function validateRolePanel(guild, body) {
 }
 
 export function rolePanelPayload(panel) {
-  const embed = new EmbedBuilder().setTitle(panel.title).setColor(0x6b4eff);
-  if (panel.description) embed.setDescription(panel.description);
   const buttons = panel.roles.map((r) => {
     const button = new ButtonBuilder()
       .setCustomId(`${ROLE_BUTTON_PREFIX}${panel.id}:${r.roleId}`)
@@ -115,7 +114,7 @@ export function rolePanelPayload(panel) {
   for (let i = 0; i < buttons.length; i += 5) {
     rows.push(new ActionRowBuilder().addComponents(buttons.slice(i, i + 5)));
   }
-  return { embeds: [embed], components: rows };
+  return v2([`## ${panel.title}`, panel.description, ...rows], { color: 0x6b4eff });
 }
 
 /** Edits the posted message if it still exists, else sends a new one and remembers its id. */

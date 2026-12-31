@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { GuildPicker } from "../components/GuildPicker";
+import { useGuildInfo } from "../data/api";
 import { loadPanelModules, savePanelModules, type PanelModules } from "../data/modules";
 import { PanelCard, PanelPageHeader, PanelToast, PanelToggle } from "../components/ui";
 
 export default function GoodbyePage() {
   const [modules, setModules] = useState<PanelModules | null>(null);
+  const guild = useGuildInfo();
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,14 +43,16 @@ export default function GoodbyePage() {
             <PanelToggle on={goodbye.enabled} onToggle={() => patch({ enabled: !goodbye.enabled })} />
           </div>
           <div className="panel-field">
-            <label htmlFor="bye-ch">Kanalo ID</label>
-            <input
+            <label htmlFor="bye-ch">Kanalas</label>
+            <GuildPicker
               id="bye-ch"
-              className="panel-input"
+              guild={guild}
+              kind="channel"
+              label="Kanalas"
+              none="Tas pats kaip pasisveikinimo"
               value={goodbye.channelId}
               disabled={!goodbye.enabled}
-              placeholder="Tuščia = tas pats kaip entrance"
-              onChange={(e) => patch({ channelId: e.target.value.trim() })}
+              onChange={(channelId) => patch({ channelId })}
             />
           </div>
           <div className="panel-field">

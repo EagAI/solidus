@@ -18,8 +18,8 @@ export const ORANGE = {
   top3: '#e8a065',
 };
 
-export const FONT_BOLD = 'bold 26px "Segoe UI", Arial, sans-serif';
-export const FONT_REG = '22px "Segoe UI", Arial, sans-serif';
+export const FONT_BOLD = 'bold 26px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
+export const FONT_REG = '22px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
 
 /**
  * @param {import('@napi-rs/canvas').SKRSContext2D} ctx

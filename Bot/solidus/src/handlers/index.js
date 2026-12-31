@@ -7,7 +7,7 @@ import { registerMessageEditLog } from './messageEditLog.js';
 import { registerMessageDeleteLog } from './messageDeleteLog.js';
 import { registerAdminButtons } from './adminButtons.js';
 import { registerVoice, registerVoiceButtons } from './voice.js';
-import { registerMemberPresence, updateMemberPresence } from '../utils/presence.js';
+import { registerServerPresence, updateServerPresence } from '../utils/presence.js';
 import { startYoutubeRssPoll } from '../services/youtubeRss.js';
 import { ensureVoiceHub } from '../services/voiceHub.js';
 import { registerGiveaway } from './giveaway.js';
@@ -17,6 +17,7 @@ import { registerRolePanels } from './rolePanels.js';
 import { registerCommandInteractions, registerSlashCommands } from '../commands/register.js';
 import { restoreActiveGiveawayTimers } from '../services/giveaway.js';
 import { restoreActiveParukomTimers } from '../services/parukom.js';
+import { registerV2Replies } from '../utils/v2.js';
 import { registerMessageContentCache } from '../utils/messageContentCache.js';
 
 /**
@@ -29,6 +30,7 @@ export function registerHandlers(client) {
     setupGuild(guild);
   });
 
+  registerV2Replies(client); // first: it wraps the reply methods the others use
   registerVerify(client);
   registerMemberJoin(client);
   registerMemberLeave(client);
@@ -39,7 +41,7 @@ export function registerHandlers(client) {
   registerAdminButtons(client);
   registerVoice(client);
   registerVoiceButtons(client);
-  registerMemberPresence(client);
+  registerServerPresence(client);
   registerGiveaway(client);
   registerParukom(client);
   registerTickets(client);
@@ -57,7 +59,7 @@ export async function runAfterReady(client) {
   await safe('youtube', () => startYoutubeRssPoll(client));
   await safe('giveaway', () => restoreActiveGiveawayTimers(client));
   await safe('parukom', () => restoreActiveParukomTimers(client));
-  await safe('presence', () => updateMemberPresence(client));
+  await safe('presence', () => updateServerPresence(client));
 }
 
 /**

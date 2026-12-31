@@ -2,6 +2,7 @@ import { AttachmentBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js
 import { getTopUsers } from '../services/xp.js';
 import { buildLeaderboardImage } from '../utils/leaderboardImage.js';
 import { logError } from '../utils/logger.js';
+import { v2Image } from '../utils/v2.js';
 
 export const lyderiaiCommand = new SlashCommandBuilder()
   .setName('lyderiai')
@@ -19,7 +20,7 @@ export async function executeLyderiai(interaction) {
       rows,
     );
     const attachment = new AttachmentBuilder(buffer, { name: 'lyderiai.png' });
-    await interaction.editReply({ files: [attachment] });
+    await interaction.editReply(v2Image(attachment));
   } catch (e) {
     logError('xp', 'Nepavyko sugeneruoti lyderių lentelės', e);
     await interaction.editReply({ content: 'Nepavyko sugeneruoti lyderių lentelės.' });

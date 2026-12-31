@@ -27,9 +27,23 @@ function roundedRectPath(ctx, x, y, w, h, r) {
 }
 
 /**
- * @param {import('@napi-rs/canvas').SKRSContext2D} ctx
+ * '#rrggbb' mixed towards another colour (amount 0–1), as 'r, g, b' for rgb()/rgba().
+ * @param {string} hex
+ * @param {string} [target]
+ * @param {number} [amount]
  */
-function drawBackground(ctx) {
+function mix(hex, target = hex, amount = 0) {
+  const channel = (color, i) => parseInt(color.slice(i, i + 2), 16);
+  return [1, 3, 5]
+    .map((i) => Math.round(channel(hex, i) * (1 - amount) + channel(target, i) * amount))
+    .join(', ');
+}
+
+/**
+ * @param {import('@napi-rs/canvas').SKRSContext2D} ctx
+ * @param {string} color
+ */
+function drawBackground(ctx, color) {
   const inset = BORDER_WIDTH / 2;
   const w = WIDTH - BORDER_WIDTH;
   const h = HEIGHT - BORDER_WIDTH;
@@ -39,22 +53,22 @@ function drawBackground(ctx) {
   ctx.clip();
 
   const baseGradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  baseGradient.addColorStop(0, '#1a1614');
-  baseGradient.addColorStop(0.45, '#221e1a');
-  baseGradient.addColorStop(1, '#2a221c');
+  baseGradient.addColorStop(0, `rgb(${mix(color, '#0d0c12', 0.93)})`);
+  baseGradient.addColorStop(0.45, `rgb(${mix(color, '#0d0c12', 0.89)})`);
+  baseGradient.addColorStop(1, `rgb(${mix(color, '#0d0c12', 0.83)})`);
   ctx.fillStyle = baseGradient;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   const glowRight = ctx.createRadialGradient(WIDTH - 40, HEIGHT / 2, 8, WIDTH - 40, HEIGHT / 2, 220);
-  glowRight.addColorStop(0, 'rgba(255, 140, 50, 0.38)');
-  glowRight.addColorStop(0.55, 'rgba(255, 120, 40, 0.1)');
-  glowRight.addColorStop(1, 'rgba(255, 120, 40, 0)');
+  glowRight.addColorStop(0, `rgba(${mix(color)}, 0.42)`);
+  glowRight.addColorStop(0.55, `rgba(${mix(color)}, 0.12)`);
+  glowRight.addColorStop(1, `rgba(${mix(color)}, 0)`);
   ctx.fillStyle = glowRight;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   const glowLeft = ctx.createRadialGradient(60, HEIGHT / 2, 4, 60, HEIGHT / 2, 140);
-  glowLeft.addColorStop(0, 'rgba(255, 180, 90, 0.22)');
-  glowLeft.addColorStop(1, 'rgba(255, 180, 90, 0)');
+  glowLeft.addColorStop(0, `rgba(${mix(color, '#ffffff', 0.25)}, 0.22)`);
+  glowLeft.addColorStop(1, `rgba(${mix(color, '#ffffff', 0.25)}, 0)`);
   ctx.fillStyle = glowLeft;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -72,8 +86,9 @@ function drawBackground(ctx) {
 
 /**
  * @param {import('@napi-rs/canvas').SKRSContext2D} ctx
+ * @param {string} color
  */
-function drawBorder(ctx) {
+function drawBorder(ctx, color) {
   const inset = BORDER_WIDTH / 2;
   const w = WIDTH - BORDER_WIDTH;
   const h = HEIGHT - BORDER_WIDTH;
@@ -84,9 +99,9 @@ function drawBorder(ctx) {
   ctx.stroke();
 
   const borderGradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  borderGradient.addColorStop(0, '#ffb347');
-  borderGradient.addColorStop(0.5, '#f26522');
-  borderGradient.addColorStop(1, '#d9480f');
+  borderGradient.addColorStop(0, `rgb(${mix(color, '#ffffff', 0.4)})`);
+  borderGradient.addColorStop(0.5, color);
+  borderGradient.addColorStop(1, `rgb(${mix(color, '#000000', 0.25)})`);
 
   roundedRectPath(ctx, inset, inset, w, h, CORNER_RADIUS);
   ctx.strokeStyle = borderGradient;
@@ -112,13 +127,14 @@ function truncateText(text, maxWidth, ctx, font) {
 
 /**
  * @param {import('discord.js').GuildMember} member
+ * @param {string} color Accent, '#rrggbb'
  * @returns {Promise<Buffer>}
  */
-export async function buildWelcomeBanner(member) {
+export async function buildWelcomeBanner(member, color) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext('2d');
 
-  drawBackground(ctx);
+  drawBackground(ctx, color);
 
   const avatarUrl = member.user.displayAvatarURL({ extension: 'png', size: 256 });
   let avatar;
@@ -146,7 +162,7 @@ export async function buildWelcomeBanner(member) {
     ctx.drawImage(avatar, avatarX, avatarY, AVATAR_SIZE, AVATAR_SIZE);
     ctx.restore();
 
-    ctx.strokeStyle = '#f26522';
+    ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(
@@ -159,9 +175,9 @@ export async function buildWelcomeBanner(member) {
     ctx.stroke();
   }
 
-  const nameFont = 'bold 26px "Segoe UI", Arial, sans-serif';
-  const greetFont = '22px "Segoe UI", Arial, sans-serif';
-  const serverFont = 'bold 24px "Segoe UI", Arial, sans-serif';
+  const nameFont = 'bold 26px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
+  const greetFont = '22px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
+  const serverFont = 'bold 24px "Segoe UI", "Noto Color Emoji", Arial, sans-serif';
 
   const serverNameRaw = member.guild.name;
   const serverName = truncateText(serverNameRaw, WIDTH * 0.45, ctx, serverFont);
@@ -200,7 +216,7 @@ export async function buildWelcomeBanner(member) {
 
   ctx.textAlign = 'left';
 
-  drawBorder(ctx);
+  drawBorder(ctx, color);
 
   return canvas.toBuffer('image/png');
 }
