@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13",
+  "updated": "2026-12-31",
   "doing": [],
   "todo": [
     {
@@ -11,7 +11,10 @@
         "Tiketai: panelės siuntimas, kūrimas, perėmimas, uždarymas",
         "Moderavimas: /admin warn, /admin bylos, /admin unwarn, bylos po ban/kick/timeout",
         "Serverių katalogas (/serveriai) su tikrais serveriais",
-        "Rolių mygtukai: tikras Discord (tik automatinis testas su netikru serveriu)"
+        "Rolių mygtukai: tikras Discord (tik automatinis testas su netikru serveriu)",
+        "Pabandyti naujus pasisveikinimo stilius su tikru nauju nariu",
+        "Patikrinti, ar išėjęs iš Solidus serverio narys pridedamas vėl, kai naudoja panelę",
+        "Išbandyti giveaway pabaigą, reroll, prizų kanalus, tiketų paruošimą ir lygio korteles tikrame Discord serveryje"
       ]
     },
     {
@@ -24,12 +27,11 @@
         "Lyderių lentelė rodo ID vietoj vardo nariams, kurių botas neseniai nematė",
         "„Netrukus“ panelės puslapiai: Filtrai, Juodasis sąrašas, Anti-raid, Logai, Valiuta, Parduotuvė, Apklausos, Balso kanalai, Komandos, Embed, Extras",
         "Ištrynus panelę panelėje, Discord žinutė su mygtukais lieka (mygtukai atsako „nebėra panelėje“); galbūt trinti ir žinutę",
-        "Užpildyti /opt/solidus/.env VPS ir paleisti botą",
         "Svetainės BOT_API_URL nukreipti į VPS botą (dabar /api grąžina 502)",
         "Panelės prisijungimo sesijos neturi dingti perkrovus botą",
         "Automatinės boto DB atsarginės kopijos VPS",
-        "Kanalų ir rolių pasirinkimas sąraše panelėje vietoj ID kopijavimo",
-        "Katalogas: botas pats sukuria pakvietimo nuorodą; galimybė pranešti apie serverį"
+        "Katalogas: botas pats sukuria pakvietimo nuorodą; galimybė pranešti apie serverį",
+        "Goodbye žinutė: panelėje nustatoma, bet botas jos dar nesiunčia"
       ]
     },
     {
@@ -43,6 +45,35 @@
     }
   ],
   "done": [
+    {
+      "date": "2026-12-31",
+      "items": [
+        "Tiketų paruošimas matomas iškart atidarius „Tiketai“ ir nebepraleidžiamas, kai kategorija jau įrašyta",
+        "Lygio kortelės: 4 stiliai (Solidus numatytasis, Oranžinė, Bilietas, Plakatas), pasirenkami panelėje",
+        "Tiketai iš pradžių išjungti; įjungus botas sukuria kanalą ir kategoriją „Tickets“ ir ją parenka",
+        "Giveaway kuriami, baigiami ir perrenkami panelėje, kortelėmis",
+        "Giveaway: dovana, reikalinga rolė, ką paminėti, sava nuotrauka",
+        "Violetinės Solidus giveaway ir laimėtojų kortelės Discord'e",
+        "Giveaway pertvarkytas pagal makenbot: nuotrauka, prizas, laimėtojai su avatarais, violetinė Solidus kortelė",
+        "Kiekvienas giveaway laimėtojas skelbiamas atskira kortele; reroll keičia tik vieną pasirinktą laimėtoją (panelėje arba /giveaway reroll)",
+        "Laimėtojas gali gauti privatų kanalą prizui atsiimti (kategorija pasirenkama panelėje)",
+        "Giveaway sąlyga: mažiausias dalyvio lygis",
+        "Visos boto žinutės perkeltos į Components V2",
+        "Botas VPS perkeltas iš Docker į pm2 pavadinimu „solidus“ (/discord/bots/solidus)",
+        "Šios dienos darbas įkeltas į Git",
+        "Visa tai įkelta į VPS",
+        "Pakvietus botą, Discord langas užsidaro pats ir atsidaro to serverio valdymas",
+        "Boto statusas rodo prižiūrimų serverių skaičių vietoj narių",
+        "Panelės naudotojai automatiškai pridedami į Solidus Discord serverį, taip pat ir išėję iš jo",
+        "Panelėje kanalai, kategorijos ir rolės pasirenkami iš sąrašo vietoj ID (pasisveikinimas, atsisveikinimas, auto-rolė, serverio nustatymai)",
+        "Kortelei galima įkelti savo fono paveikslą",
+        "Banneris violetinis, jo spalvą galima pasirinkti panelėje",
+        "5 nauji pasisveikinimo stiliai: Solidus (numatytasis), Bilietas, Plakatas, Tekstas ir Embed; panelėje tikros peržiūros",
+        "Pataisyti šriftai VPS bote: paveiksluose nesimatė teksto ir emoji",
+        "Botas paleistas VPS pm2 pavadinimu „solidus“ (/discord/bots/solidus) ir prisijungęs kaip Solidus#4995",
+        "Discord Developer Portal sutvarkytas: redirect adresai ir intents, panelės prisijungimas veikia lokaliai"
+      ]
+    },
     {
       "date": "2026-12-13",
       "items": [
