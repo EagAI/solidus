@@ -19,7 +19,12 @@ export function registerMessageEditLog(client) {
     const oldContent = oldMessage.content ?? cached?.content ?? null;
     const newContent = newMessage.content ?? null;
 
-    if (oldContent === newContent) return;
+    // Priedus per API galima ir PRIDĖTI redaguojant (sukčių triukas: „hello“ → paveikslėliai)
+    const added = oldMessage.partial
+      ? []
+      : [...newMessage.attachments.values()].filter((a) => !oldMessage.attachments.has(a.id));
+
+    if (oldContent === newContent && !added.length) return;
 
     try {
       const author = newMessage.author;
@@ -54,6 +59,9 @@ export function registerMessageEditLog(client) {
             value: formatMessageContentCode(newContent),
             inline: false,
           },
+          ...(added.length
+            ? [{ name: 'Pridėti failai', value: added.map((a) => a.name).join('\n').slice(0, 1000), inline: false }]
+            : []),
         ],
       });
     } catch (e) {

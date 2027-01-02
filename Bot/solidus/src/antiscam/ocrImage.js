@@ -1,4 +1,5 @@
 import { createWorker } from 'tesseract.js';
+import { toPng } from './toPng.js';
 
 export const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -25,6 +26,14 @@ export async function ocrImage(url, mime, size) {
     return null;
   }
 
+  let png;
+  try {
+    png = await toPng(buffer);
+  } catch (err) {
+    console.error('[antiscam] paveikslas NEPATIKRINTAS:', err?.message ?? err);
+    return null;
+  }
+
   const worker = await createWorker('eng', 1, {
     logger: () => {},
     errorHandler: () => {},
@@ -33,7 +42,7 @@ export async function ocrImage(url, mime, size) {
   try {
     const {
       data: { text },
-    } = await worker.recognize(buffer);
+    } = await worker.recognize(png);
     return text ?? '';
   } catch {
     return null;
